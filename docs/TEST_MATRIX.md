@@ -1,0 +1,110 @@
+# Test Matrix
+
+Target regression matrix for the MDM PoC. Run against a Device Owner–provisioned device or emulator for each Android version under test.
+
+## Environments
+
+| ID | Android version | API level | Image / device | Status |
+| :--- | :--- | :--- | :--- | :--- |
+| A12 | Android 12 | 31 | Google APIs emulator or physical | ☐ |
+| A13 | Android 13 | 33 | Google APIs emulator or physical | ☐ |
+| A14 | Android 14 | 34 | `Pixel_9_Pro_API_34` emulator | ☑ (executed) |
+| A15 | Android 15 | 35 | Google APIs emulator or physical | ☐ |
+
+Prerequisites per device: backend reachable, fresh enrollment token, app installed, `dpm set-device-owner` succeeded, `adb logcat` available.
+
+## Checklist
+
+Legend: ✅ pass, ❌ fail, ⚠️ blocked/partial. Record actual result and notes per environment.
+
+### 1. Enrollment
+
+| # | Step | Expected | A12 | A13 | A14 | A15 |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| 1.1 | Launch DPC before provisioning | Shows `Device Owner: NO` and enrollment screen | ☐ | ☐ | ☑ | ☐ |
+| 1.2 | Provision with `adb shell dpm set-device-owner com.example.mdmpoc/.admin.MyDeviceAdminReceiver` | `Success: Device owner set...` | ☐ | ☐ | ☑ | ☐ |
+| 1.3 | Launch DPC after provisioning | Shows `Device Owner: YES` | ☐ | ☐ | ☑ | ☐ |
+| 1.4 | Enroll with a valid one-time token | Device saved in backend, status screen shown, `DEVICE_ENROLLED` audit entry | ☐ | ☐ | ☑ | ☐ |
+| 1.5 | Re-use the same token on another device | Enrollment rejected (`enrollment token already used`), no device row | ☐ | ☐ | ☐ | ☐ |
+| 1.6 | Enroll with an expired token | Enrollment rejected (`enrollment token expired`) | ☐ | ☐ | ☐ | ☐ |
+| 1.7 | Wait for WorkManager or tap **Sync Now** | Telemetry reports OS version, SDK, security patch; backend shows `APPLIED` | ☐ | ☐ | ☑ | ☐ |
+
+### 2. Camera disable
+
+| # | Step | Expected | A12 | A13 | A14 | A15 |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| 2.1 | Operator sets `"camera_disabled": true`, saves policy | `policy_version` increments; `POLICY_UPDATED` audit has before/after | ☐ | ☐ | ☑ | ☐ |
+| 2.2 | Device sync (manual or command) | Device reports `APPLIED` at the new version | ☐ | ☐ | ☑ | ☐ |
+| 2.3 | Open camera app | Camera access blocked by policy; logcat shows `disabled by policy` / `Access ... restricted` | ☐ | ☐ | ☑ | ☐ |
+| 2.4 | Operator sets `"camera_disabled": false`, device syncs | Camera works again | ☐ | ☐ | ☐ | ☐ |
+
+### 3. Unknown sources restriction
+
+| # | Step | Expected | A12 | A13 | A14 | A15 |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| 3.1 | Policy `disallow_unknown_sources: true`, device syncs | `UserManager.DISALLOW_INSTALL_UNKNOWN_SOURCES` set; installing an APK from unknown source is blocked | ☐ | ☐ | ☐ | ☐ |
+| 3.2 | Policy set to `false`, device syncs | Restriction cleared; unknown-source install no longer blocked by policy | ☐ | ☐ | ☐ | ☐ |
+
+### 4. Factory reset restriction
+
+| # | Step | Expected | A12 | A13 | A14 | A15 |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| 4.1 | Policy `disallow_factory_reset: true`, device syncs | `DISALLOW_FACTORY_RESET` set; Settings factory reset blocked | ☐ | ☐ | ☐ | ☐ |
+| 4.2 | Policy set to `false`, device syncs | Restriction cleared | ☐ | ☐ | ☐ | ☐ |
+
+### 5. Remote commands
+
+| # | Step | Expected | A12 | A13 | A14 | A15 |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| 5.1 | Operator queues `LOCK_NOW`, device syncs | Device locks; command `ACKED`; `COMMAND_QUEUED` + `COMMAND_ACKED` audit entries | ☐ | ☐ | ☐ | ☐ |
+| 5.2 | Operator queues `SYNC_POLICY`, device syncs | Policy re-fetched/re-applied; command `ACKED` | ☐ | ☐ | ☑ | ☐ |
+| 5.3 | Operator queues `REBOOT`, device syncs | Device reboots; command acknowledged once it comes back and syncs (may remain `PENDING` until then) | ☐ | ☐ | ☐ | ☐ |
+| 5.4 | Trigger a command while app is not Device Owner | Command reported `FAILED` with a clear message | ☐ | ☐ | ☐ | ☐ |
+
+### 6. Compliance
+
+| # | Step | Expected | A12 | A13 | A14 | A15 |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| 6.1 | `security_patch` ≥ `min_security_patch` (e.g. min `2020-01-01`) | `COMPLIANT` on device and backend | ☐ | ☐ | ☑ | ☐ |
+| 6.2 | `security_patch` < `min_security_patch` (e.g. min `2099-01-01`) | `NON_COMPLIANT` on device and backend | ☐ | ☐ | ☐ | ☐ |
+
+### 7. RBAC and audit
+
+| # | Step | Expected | A12 | A13 | A14 | A15 |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| 7.1 | AUDITOR opens dashboard | Read-only: no Save policy / command buttons; GETs succeed | ☐ | ☐ | ☐ | ☐ |
+| 7.2 | AUDITOR calls `PUT /api/groups/:id/policy` | `403` and `ACCESS_DENIED` audit entry with actor id | ☐ | ☐ | ☐ | ☐ |
+| 7.3 | AUDITOR queues a remote command | `403` and `ACCESS_DENIED` audit entry | ☐ | ☐ | ☐ | ☐ |
+| 7.4 | OPERATOR changes a policy | Success; policy editor available | ☐ | ☐ | ☑ | ☐ |
+| 7.5 | Audit log filter by `action`, `actor_type`, `target_id` | Filtered, paginated results | ☐ | ☐ | ☑ | ☐ |
+| 7.6 | Attempt to update/delete audit rows via API | No such endpoints exist (append-only) | ☐ | ☐ | ☐ | ☐ |
+
+## Automated coverage
+
+Backend (`cd backend && pnpm test`):
+
+- Enrollment: valid token, expired token, reused token, unknown token.
+- Policy update: version increment and before/after audit snapshots, invalid policy rejection.
+- RBAC: AUDITOR receives `403` and `ACCESS_DENIED` is logged; read access allowed; user management restricted.
+- Compliance: ISO date comparison; telemetry `COMPLIANT`/`NON_COMPLIANT`.
+- Commands: pending command returned by sync, ack persists and is audited.
+
+Android (`cd android-dpc && ./gradlew testDebugUnitTest`):
+
+- `PolicyApplier`: camera/restrictions/kiosk application, clearing restrictions, non–Device Owner fallback, lock/reboot commands, unsupported command.
+- `ComplianceEvaluator`: patch date comparison and status mapping.
+- `SyncReducer`: sync state reduction.
+
+E2E (`maestro/enrollment-and-sync.yaml`): enrollment UI + manual sync on a Device Owner emulator.
+
+## Executed result snapshot (Android 14, API 34)
+
+| Check | Result |
+| :--- | :--- |
+| Backend `pnpm test` | 13/13 passing |
+| Android `./gradlew testDebugUnitTest` | 12/12 passing |
+| Device Owner provisioning | Pass |
+| Enrollment via Maestro | Pass |
+| Policy update v2 → v3 | Pass (`APPLIED`, `COMPLIANT`) |
+| Camera disable enforcement | Pass (CameraService: `disabled by policy`) |
+| Audit trail (`DEVICE_ENROLLED`, `POLICY_UPDATED`, `COMMAND_QUEUED`, `COMMAND_ACKED`) | Pass |

@@ -1,0 +1,21 @@
+appId: com.example.mdmpoc
+name: Enrollment and manual sync
+---
+- launchApp
+- assertVisible: "Enroll Device"
+- tapOn:
+    id: "server-url"
+- inputText: "${SERVER_URL}"
+- tapOn:
+    id: "enroll-token"
+- inputText: "${ENROLL_TOKEN}"
+- tapOn: "Enroll Device"
+- extendedWaitUntil:
+    visible: "Sync Now"
+    timeout: 30000
+- tapOn: "Sync Now"
+- extendedWaitUntil:
+    visible: "Sync complete"
+    timeout: 30000
+- assertVisible: "Group"
+- assertVisible: "Security patch"

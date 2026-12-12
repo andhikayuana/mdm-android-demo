@@ -1,0 +1,15 @@
+node_modules/
+.wrangler/
+dist/
+coverage/
+.env
+.DS_Store
+.gradle/
+build/
+local.properties
+*.iml
+.idea/
+captures/
+.externalNativeBuild/
+.cxx/
+.kotlin/
