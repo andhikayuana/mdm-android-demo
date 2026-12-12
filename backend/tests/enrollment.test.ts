@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import { env } from 'cloudflare:test'
-import { DEMO, createEnrollmentToken, createGroup, enroll, login, request } from './helpers'
+import { DEMO, authed, createEnrollmentToken, createGroup, enroll, login, request } from './helpers'
 
 let adminToken: string
 let groupId: string
@@ -11,6 +11,18 @@ beforeAll(async () => {
 })
 
 describe('device enrollment', () => {
+  it('returns a QR SVG alongside the token payload', async () => {
+    const res = await authed(adminToken, '/api/enrollment-tokens', {
+      method: 'POST',
+      body: JSON.stringify({ group_id: groupId }),
+    })
+    expect(res.status).toBe(201)
+    const data = (await res.json()) as { token: string; qr_payload: { enroll_token: string }; qr_svg: string }
+    expect(data.qr_payload.enroll_token).toBe(data.token)
+    expect(data.qr_svg).toContain('<svg')
+    expect(data.qr_svg).toContain('</svg>')
+  })
+
   it('enrolls with a valid token and stores a hashed device token', async () => {
     const enrollToken = await createEnrollmentToken(adminToken, groupId)
     const { res, data } = await enroll(enrollToken, 'uid-valid')

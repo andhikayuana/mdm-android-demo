@@ -14,6 +14,7 @@ import com.example.mdmpoc.policy.ApplyResult
 import com.example.mdmpoc.policy.ComplianceEvaluator
 import com.example.mdmpoc.policy.PolicyApplier
 import com.example.mdmpoc.policy.PolicyExecutor
+import com.example.mdmpoc.policy.describePolicy
 import com.example.mdmpoc.telemetry.TelemetryCollector
 import com.example.mdmpoc.telemetry.TelemetrySource
 import java.time.Instant
@@ -107,6 +108,7 @@ class SyncEngine(
                 osVersion = snapshot.osVersion,
                 sdkInt = snapshot.sdkInt,
                 securityPatch = snapshot.securityPatch,
+                policySummary = describePolicy(sync.group.policy),
                 syncedAt = now(),
             )
             store.updateSyncState(state)

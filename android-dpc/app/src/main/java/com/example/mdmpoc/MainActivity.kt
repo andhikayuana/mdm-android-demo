@@ -242,6 +242,7 @@ private fun StatusScreen(
             )
         }
         InfoRow("Policy status", state.policyStatus)
+        InfoRow("Policy", state.policySummary.ifBlank { "-" })
         InfoRow("OS", "${state.osVersion} (SDK ${state.sdkInt})")
         InfoRow("Security patch", state.securityPatch.ifBlank { "-" })
         InfoRow("Last sync", state.lastSync ?: "never")

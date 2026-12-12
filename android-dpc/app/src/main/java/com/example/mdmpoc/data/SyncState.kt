@@ -8,5 +8,6 @@ data class SyncState(
     val osVersion: String = "",
     val sdkInt: Int = 0,
     val securityPatch: String = "",
+    val policySummary: String = "",
     val lastSync: String? = null,
 )

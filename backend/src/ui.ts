@@ -32,6 +32,9 @@ const styles = `
   #toast { position:fixed; right:16px; bottom:16px; padding:10px 14px; border-radius:8px; background:#1d2431; border:1px solid var(--line); opacity:0; transition:opacity .2s; }
   #toast.show { opacity:1; }
   pre { white-space:pre-wrap; word-break:break-all; background:#10131a; padding:10px; border-radius:6px; border:1px solid var(--line); }
+  .qr { background:#fff; padding:10px; border-radius:8px; width:220px; height:220px; margin:8px 0; }
+  .qr svg { width:100%; height:100%; }
+  details summary { cursor:pointer; color:var(--muted); }
 `
 
 export function loginPage(): string {
@@ -82,6 +85,7 @@ export function dashboardPage(): string {
     <button data-tab="devices" onclick="showTab('devices')">Devices</button>
     <button data-tab="enroll" onclick="showTab('enroll')">Enrollment Tokens</button>
     <button data-tab="audit" onclick="showTab('audit')">Audit Logs</button>
+    <button data-tab="users" id="users-tab-btn" onclick="showTab('users')" style="display:none">Users</button>
   </nav>
 
   <section id="tab-groups" class="panel active">
@@ -102,6 +106,7 @@ export function dashboardPage(): string {
       <button onclick="loadDevices()">Refresh</button>
     </div>
     <div id="devices"></div>
+    <div id="device-detail" style="margin-top:12px"></div>
   </section>
 
   <section id="tab-enroll" class="panel">
@@ -131,6 +136,14 @@ export function dashboardPage(): string {
     </div>
     <div id="audit"></div>
   </section>
+
+  <section id="tab-users" class="panel">
+    <div class="row" style="justify-content:space-between;margin-bottom:10px">
+      <span class="muted">Role changes are audited. Only SUPER_ADMIN can access this tab.</span>
+      <button onclick="loadUsers()">Refresh</button>
+    </div>
+    <div id="users"></div>
+  </section>
 </main>
 <div id="toast"></div>
 <script>
@@ -142,6 +155,7 @@ if (!store.token) location.href = '/';
 const canWrite = store.user && (store.user.role === 'SUPER_ADMIN' || store.user.role === 'OPERATOR');
 document.getElementById('whoami').textContent = store.user ? store.user.email : '';
 document.getElementById('role').textContent = store.user ? store.user.role : '';
+if (store.user && store.user.role === 'SUPER_ADMIN') document.getElementById('users-tab-btn').style.display = '';
 
 function esc(value) {
   return String(value == null ? '' : value).replace(/[&<>"']/g, function (ch) {
@@ -171,6 +185,7 @@ function showTab(name) {
   if (name === 'groups') loadGroups();
   if (name === 'devices') loadDevices();
   if (name === 'audit') loadAudit();
+  if (name === 'users') loadUsers();
 }
 
 async function loadGroups() {
@@ -215,16 +230,39 @@ async function loadDevices() {
     + data.devices.map(function (d) {
       const policyTag = '<span class="tag ' + (d.policy_status === 'APPLIED' ? 'ok' : '') + '">' + esc(d.policy_status) + ' v' + d.applied_policy_version + '</span>';
       const complianceTag = '<span class="tag ' + (d.compliance_status === 'COMPLIANT' ? 'ok' : 'bad') + '">' + esc(d.compliance_status) + '</span>';
-      const actions = canWrite
-        ? '<button data-command="SYNC_POLICY" data-device="' + esc(d.id) + '">Sync</button> '
-          + '<button data-command="LOCK_NOW" data-device="' + esc(d.id) + '">Lock</button> '
-          + '<button class="danger" data-command="REBOOT" data-device="' + esc(d.id) + '">Reboot</button>'
-        : '<span class="muted">read-only</span>';
+      const actions = '<button data-details="' + esc(d.id) + '">Details</button> '
+        + (canWrite
+          ? '<button data-command="SYNC_POLICY" data-device="' + esc(d.id) + '">Sync</button> '
+            + '<button data-command="LOCK_NOW" data-device="' + esc(d.id) + '">Lock</button> '
+            + '<button class="danger" data-command="REBOOT" data-device="' + esc(d.id) + '">Reboot</button>'
+          : '<span class="muted">read-only</span>');
       return '<tr><td>' + esc(d.manufacturer) + ' ' + esc(d.model) + '</td><td class="muted">' + esc(d.device_uid) + '</td><td>' + esc(d.group_name) + '</td><td>' + esc(d.os_version) + ' (' + d.sdk_int + ')</td><td>' + esc(d.security_patch) + '</td><td>' + policyTag + '</td><td>' + complianceTag + '</td><td class="muted">' + esc(d.last_seen_at || 'never') + '</td><td>' + actions + '</td></tr>';
     }).join('') + '</tbody></table>';
   document.querySelectorAll('button[data-command]').forEach(function (btn) {
     btn.onclick = function () { queueCommand(btn.dataset.device, btn.dataset.command); };
   });
+  document.querySelectorAll('button[data-details]').forEach(function (btn) {
+    btn.onclick = function () { showDevice(btn.dataset.details); };
+  });
+}
+function clearDeviceDetail() { document.getElementById('device-detail').innerHTML = ''; }
+async function showDevice(deviceId) {
+  const data = await api('/api/devices/' + deviceId);
+  if (!data) return;
+  const d = data.device;
+  const commands = data.commands.map(function (cmd) {
+    return '<tr><td>' + esc(cmd.type) + '</td><td><span class="tag">' + esc(cmd.status) + '</span></td><td class="muted">' + esc(cmd.result_message || '') + '</td><td class="muted">' + esc(cmd.created_at) + '</td></tr>';
+  }).join('') || '<tr><td colspan="4" class="muted">No commands</td></tr>';
+  const policy = data.group ? JSON.stringify(data.group.policy, null, 2) : '(group missing)';
+  document.getElementById('device-detail').innerHTML = '<div class="card">'
+    + '<div class="row" style="justify-content:space-between"><h3>' + esc(d.manufacturer) + ' ' + esc(d.model) + '</h3>'
+    + '<button onclick="clearDeviceDetail()">Close</button></div>'
+    + '<p class="muted">UID ' + esc(d.device_uid) + ' · OS ' + esc(d.os_version) + ' (SDK ' + d.sdk_int + ') · patch ' + esc(d.security_patch) + ' · last seen ' + esc(d.last_seen_at || 'never') + '</p>'
+    + '<h3>Group policy' + (data.group ? ' (v' + data.group.policy_version + ')' : '') + '</h3>'
+    + '<pre>' + esc(policy) + '</pre>'
+    + '<h3>Recent commands</h3>'
+    + '<table><thead><tr><th>Type</th><th>Status</th><th>Result</th><th>Queued</th></tr></thead><tbody>' + commands + '</tbody></table>'
+    + '</div>';
 }
 async function queueCommand(deviceId, type) {
   if (type === 'REBOOT' && !confirm('Queue remote reboot for this device?')) return;
@@ -237,9 +275,36 @@ async function createToken() {
   if (!groupId) { toast('Create a group first'); return; }
   const data = await api('/api/enrollment-tokens', { method: 'POST', body: JSON.stringify({ group_id: groupId }) });
   if (!data) return;
-  document.getElementById('token-result').innerHTML = '<p><strong>Token:</strong> <code>' + esc(data.token) + '</code></p>'
+  document.getElementById('token-result').innerHTML = '<div class="qr">' + data.qr_svg + '</div>'
+    + '<p><strong>Token:</strong> <code>' + esc(data.token) + '</code> <button data-copy="' + esc(data.token) + '">Copy</button></p>'
     + '<p><strong>Expires:</strong> ' + esc(data.expires_at) + '</p>'
     + '<pre>' + esc(JSON.stringify(data.qr_payload, null, 2)) + '</pre>';
+  document.querySelectorAll('button[data-copy]').forEach(function (btn) {
+    btn.onclick = function () { copyText(btn.dataset.copy); };
+  });
+}
+function copyText(text) {
+  navigator.clipboard.writeText(text).then(function () { toast('Copied'); }, function () { toast('Copy failed'); });
+}
+
+async function loadUsers() {
+  const data = await api('/api/users');
+  if (!data) return;
+  const roles = ['SUPER_ADMIN', 'OPERATOR', 'AUDITOR'];
+  document.getElementById('users').innerHTML = '<table><thead><tr><th>Email</th><th>Role</th><th>Created</th></tr></thead><tbody>'
+    + data.users.map(function (user) {
+      const options = roles.map(function (role) {
+        return '<option value="' + role + '"' + (role === user.role ? ' selected' : '') + '>' + role + '</option>';
+      }).join('');
+      return '<tr><td>' + esc(user.email) + '</td><td><select data-role-user="' + esc(user.id) + '">' + options + '</select></td><td class="muted">' + esc(user.created_at) + '</td></tr>';
+    }).join('') + '</tbody></table>';
+  document.querySelectorAll('select[data-role-user]').forEach(function (sel) {
+    sel.onchange = function () { updateRole(sel.dataset.roleUser, sel.value); };
+  });
+}
+async function updateRole(userId, role) {
+  const data = await api('/api/users/' + userId + '/role', { method: 'PUT', body: JSON.stringify({ role: role }) });
+  if (data) { toast('Role updated to ' + role); loadUsers(); }
 }
 
 async function loadAudit() {
@@ -255,7 +320,7 @@ async function loadAudit() {
   document.getElementById('audit').innerHTML = '<p class="muted">' + data.total + ' entries</p>'
     + '<table><thead><tr><th>When</th><th>Actor</th><th>Action</th><th>Target</th><th>Before</th><th>After</th></tr></thead><tbody>'
     + data.items.map(function (row) {
-      return '<tr><td class="muted">' + esc(row.created_at) + '</td><td>' + esc(row.actor_type) + ' ' + esc(row.actor_id) + '</td><td><strong>' + esc(row.action) + '</strong></td><td>' + esc(row.target_type) + ' ' + esc(row.target_id) + '</td><td><code style="font-size:11px">' + esc(row.before_json ? JSON.stringify(row.before_json) : '') + '</code></td><td><code style="font-size:11px">' + esc(row.after_json ? JSON.stringify(row.after_json) : '') + '</code></td></tr>';
+      return '<tr><td class="muted">' + esc(row.created_at) + '</td><td>' + esc(row.actor_type) + ' ' + esc(row.actor_id) + '</td><td><strong>' + esc(row.action) + '</strong></td><td>' + esc(row.target_type) + ' ' + esc(row.target_id) + '</td><td><details><summary>' + (row.before_json ? 'before' : '-') + '</summary><code style="font-size:11px">' + esc(row.before_json ? JSON.stringify(row.before_json) : '') + '</code></details></td><td><details><summary>' + (row.after_json ? 'after' : '-') + '</summary><code style="font-size:11px">' + esc(row.after_json ? JSON.stringify(row.after_json) : '') + '</code></details></td></tr>';
     }).join('') + '</tbody></table>';
 }
 

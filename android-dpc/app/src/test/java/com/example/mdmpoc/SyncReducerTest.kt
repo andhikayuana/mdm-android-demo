@@ -18,6 +18,7 @@ class SyncReducerTest {
             osVersion = "15",
             sdkInt = 35,
             securityPatch = "2026-06-01",
+            policySummary = "camera off",
             syncedAt = "2026-12-12T00:00:00Z",
         )
 
@@ -28,6 +29,7 @@ class SyncReducerTest {
         assertEquals("15", next.osVersion)
         assertEquals(35, next.sdkInt)
         assertEquals("2026-06-01", next.securityPatch)
+        assertEquals("camera off", next.policySummary)
         assertEquals("2026-12-12T00:00:00Z", next.lastSync)
     }
 
@@ -43,6 +45,7 @@ class SyncReducerTest {
             osVersion = "14",
             sdkInt = 34,
             securityPatch = "",
+            policySummary = "",
             syncedAt = "2026-01-02T00:00:00Z",
         )
         assertEquals("2026-01-02T00:00:00Z", next.lastSync)

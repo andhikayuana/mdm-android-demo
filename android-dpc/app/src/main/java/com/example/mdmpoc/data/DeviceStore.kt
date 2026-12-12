@@ -56,6 +56,7 @@ class DeviceStore(context: Context) : SyncStore {
         osVersion = prefs.getString(KEY_OS, "") ?: "",
         sdkInt = prefs.getInt(KEY_SDK, 0),
         securityPatch = prefs.getString(KEY_PATCH, "") ?: "",
+        policySummary = prefs.getString(KEY_POLICY_SUMMARY, "") ?: "",
         lastSync = prefs.getString(KEY_LAST_SYNC, null),
     )
 
@@ -68,6 +69,7 @@ class DeviceStore(context: Context) : SyncStore {
             .putString(KEY_OS, state.osVersion)
             .putInt(KEY_SDK, state.sdkInt)
             .putString(KEY_PATCH, state.securityPatch)
+            .putString(KEY_POLICY_SUMMARY, state.policySummary)
             .putString(KEY_LAST_SYNC, state.lastSync)
             .apply()
     }
@@ -87,6 +89,7 @@ class DeviceStore(context: Context) : SyncStore {
         const val KEY_OS = "os_version"
         const val KEY_SDK = "sdk_int"
         const val KEY_PATCH = "security_patch"
+        const val KEY_POLICY_SUMMARY = "policy_summary"
         const val KEY_LAST_SYNC = "last_sync"
     }
 }

@@ -1,6 +1,7 @@
 import { Hono } from 'hono'
 import { adminAuth, randomToken, requireRole } from '../auth'
 import { auditFromContext } from '../audit'
+import { qrSvg } from '../qr'
 import { tokenCreateSchema } from '../schemas'
 import type { AppEnv, GroupRow } from '../types'
 import { newId, nowIso } from '../types'
@@ -30,13 +31,15 @@ enrollmentTokenRoutes.post('/', requireRole('SUPER_ADMIN', 'OPERATOR'), async (c
 
   await auditFromContext(c, 'ENROLLMENT_TOKEN_CREATED', 'GROUP', group.id, undefined, { token_id: id, expires_at: expiresAt })
   const serverUrl = new URL(c.req.url).origin
+  const qrPayload = { server_url: serverUrl, enroll_token: token, group_id: group.id }
   return c.json(
     {
       id,
       token,
       group_id: group.id,
       expires_at: expiresAt,
-      qr_payload: { server_url: serverUrl, enroll_token: token, group_id: group.id },
+      qr_payload: qrPayload,
+      qr_svg: qrSvg(JSON.stringify(qrPayload)),
     },
     201
   )

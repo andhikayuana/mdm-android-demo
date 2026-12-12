@@ -12,6 +12,7 @@ object SyncReducer {
         osVersion: String,
         sdkInt: Int,
         securityPatch: String,
+        policySummary: String,
         syncedAt: String,
     ): SyncState = previous.copy(
         groupName = groupName,
@@ -21,6 +22,7 @@ object SyncReducer {
         osVersion = osVersion,
         sdkInt = sdkInt,
         securityPatch = securityPatch,
+        policySummary = policySummary,
         lastSync = syncedAt,
     )
 }
