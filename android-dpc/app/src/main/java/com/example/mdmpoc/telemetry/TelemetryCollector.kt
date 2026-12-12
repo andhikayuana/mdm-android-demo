@@ -13,8 +13,8 @@ data class TelemetrySnapshot(
     val isDeviceOwner: Boolean,
 )
 
-class TelemetryCollector(private val context: Context) {
-    fun collect(): TelemetrySnapshot = TelemetrySnapshot(
+class TelemetryCollector(private val context: Context) : TelemetrySource {
+    override fun collect(): TelemetrySnapshot = TelemetrySnapshot(
         manufacturer = Build.MANUFACTURER,
         model = Build.MODEL,
         osVersion = Build.VERSION.RELEASE,

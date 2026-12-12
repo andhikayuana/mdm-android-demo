@@ -22,6 +22,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -35,6 +36,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import com.example.mdmpoc.data.DeviceStore
 import com.example.mdmpoc.data.SyncState
 import com.example.mdmpoc.enroll.EnrollmentManager
@@ -67,7 +70,16 @@ private fun AppScreen(store: DeviceStore) {
     var state by remember { mutableStateOf(store.toSyncState()) }
     var syncing by remember { mutableStateOf(false) }
     var banner by remember { mutableStateOf<String?>(null) }
-    val deviceOwner = isDeviceOwner(context)
+    var deviceOwner by remember { mutableStateOf(isDeviceOwner(context)) }
+
+    val activity = context as? ComponentActivity
+    DisposableEffect(activity) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) deviceOwner = isDeviceOwner(context)
+        }
+        activity?.lifecycle?.addObserver(observer)
+        onDispose { activity?.lifecycle?.removeObserver(observer) }
+    }
 
     fun runSync() {
         syncing = true
@@ -76,7 +88,14 @@ private fun AppScreen(store: DeviceStore) {
             when (val result = SyncEngine(context.applicationContext).sync()) {
                 is SyncResult.Success -> {
                     state = result.state
-                    banner = "Sync complete"
+                    banner = if (result.state.policyStatus == "FAILED") {
+                        "Sync failed: policy could not be applied"
+                    } else {
+                        "Sync complete"
+                    }
+                }
+                SyncResult.Unauthorized -> {
+                    banner = "Device token rejected. Unenroll and enroll again."
                 }
                 is SyncResult.Error -> banner = "Sync failed: ${result.message}"
                 SyncResult.NotEnrolled -> {
@@ -229,8 +248,11 @@ private fun StatusScreen(
         banner?.let {
             Text(
                 it,
-                color = if (it.startsWith("Sync failed")) MaterialTheme.colorScheme.error
-                else MaterialTheme.colorScheme.primary,
+                color = if (it.startsWith("Sync failed") || it.startsWith("Device token")) {
+                    MaterialTheme.colorScheme.error
+                } else {
+                    MaterialTheme.colorScheme.primary
+                },
             )
         }
         Button(

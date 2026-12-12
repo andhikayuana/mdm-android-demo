@@ -16,10 +16,10 @@ class PolicyApplier(
     private val context: Context,
     private val dpm: DevicePolicyManager? = context.getSystemService(DevicePolicyManager::class.java),
     private val admin: ComponentName = ComponentName(context, MyDeviceAdminReceiver::class.java),
-) {
-    fun isDeviceOwner(): Boolean = dpm?.isDeviceOwnerApp(context.packageName) == true
+): PolicyExecutor {
+    override fun isDeviceOwner(): Boolean = dpm?.isDeviceOwnerApp(context.packageName) == true
 
-    fun applyPolicy(policy: Policy): ApplyResult {
+    override fun applyPolicy(policy: Policy): ApplyResult {
         val dpm = dpm ?: return ApplyResult(false, listOf("DevicePolicyManager unavailable"))
         if (!isDeviceOwner()) return ApplyResult(false, listOf("App is not Device Owner"))
 
@@ -59,7 +59,7 @@ class PolicyApplier(
         return ApplyResult(success, messages)
     }
 
-    fun executeCommand(type: String): ApplyResult {
+    override fun executeCommand(type: String): ApplyResult {
         val dpm = dpm ?: return ApplyResult(false, listOf("DevicePolicyManager unavailable"))
         if (!isDeviceOwner()) return ApplyResult(false, listOf("App is not Device Owner"))
         return try {

@@ -6,7 +6,7 @@ import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import java.util.UUID
 
-class DeviceStore(context: Context) {
+class DeviceStore(context: Context) : SyncStore {
     private val prefs: SharedPreferences = EncryptedSharedPreferences.create(
         context,
         "mdm_secure_store",
@@ -20,10 +20,10 @@ class DeviceStore(context: Context) {
             prefs.edit().putString(KEY_UID, it).apply()
         }
 
-    val serverUrl: String?
+    override val serverUrl: String?
         get() = prefs.getString(KEY_SERVER, null)
 
-    val deviceToken: String?
+    override val deviceToken: String?
         get() = prefs.getString(KEY_TOKEN, null)
 
     val isEnrolled: Boolean
@@ -32,10 +32,10 @@ class DeviceStore(context: Context) {
     val groupName: String
         get() = prefs.getString(KEY_GROUP, "") ?: ""
 
-    val appliedPolicyVersion: Int
+    override val appliedPolicyVersion: Int
         get() = prefs.getInt(KEY_VERSION, 0)
 
-    val policyStatus: String
+    override val policyStatus: String
         get() = prefs.getString(KEY_POLICY_STATUS, "PENDING") ?: "PENDING"
 
     fun saveEnrollment(serverUrl: String, deviceToken: String, groupName: String) {
@@ -48,7 +48,7 @@ class DeviceStore(context: Context) {
             .apply()
     }
 
-    fun toSyncState(): SyncState = SyncState(
+    override fun toSyncState(): SyncState = SyncState(
         groupName = groupName,
         appliedPolicyVersion = appliedPolicyVersion,
         policyStatus = policyStatus,
@@ -59,7 +59,7 @@ class DeviceStore(context: Context) {
         lastSync = prefs.getString(KEY_LAST_SYNC, null),
     )
 
-    fun updateSyncState(state: SyncState) {
+    override fun updateSyncState(state: SyncState) {
         prefs.edit()
             .putString(KEY_GROUP, state.groupName)
             .putInt(KEY_VERSION, state.appliedPolicyVersion)

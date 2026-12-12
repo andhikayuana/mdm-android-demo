@@ -5,34 +5,48 @@ import android.util.Log
 import com.example.mdmpoc.data.AckRequest
 import com.example.mdmpoc.data.DeviceStore
 import com.example.mdmpoc.data.SyncState
+import com.example.mdmpoc.data.SyncStore
 import com.example.mdmpoc.data.TelemetryRequest
 import com.example.mdmpoc.network.ApiFactory
+import com.example.mdmpoc.network.MdmApi
+import com.example.mdmpoc.network.readableMessage
 import com.example.mdmpoc.policy.ApplyResult
 import com.example.mdmpoc.policy.ComplianceEvaluator
 import com.example.mdmpoc.policy.PolicyApplier
+import com.example.mdmpoc.policy.PolicyExecutor
 import com.example.mdmpoc.telemetry.TelemetryCollector
+import com.example.mdmpoc.telemetry.TelemetrySource
 import java.time.Instant
+import retrofit2.HttpException
 
 sealed interface SyncResult {
     data class Success(val state: SyncState, val messages: List<String>) : SyncResult
     data object NotEnrolled : SyncResult
+    data object Unauthorized : SyncResult
     data class Error(val message: String) : SyncResult
 }
 
 class SyncEngine(
-    private val context: Context,
-    private val store: DeviceStore = DeviceStore(context),
-    private val collector: TelemetryCollector = TelemetryCollector(context),
-    private val applier: PolicyApplier = PolicyApplier(context),
+    private val store: SyncStore,
+    private val collector: TelemetrySource,
+    private val applier: PolicyExecutor,
+    private val apiProvider: (String, String) -> MdmApi,
     private val now: () -> String = { Instant.now().toString() },
 ) {
+    constructor(context: Context) : this(
+        store = DeviceStore(context),
+        collector = TelemetryCollector(context),
+        applier = PolicyApplier(context),
+        apiProvider = { url, token -> ApiFactory.create(url, token) },
+    )
+
     suspend fun sync(): SyncResult {
         val serverUrl = store.serverUrl ?: return SyncResult.Error("server URL not configured")
         val deviceToken = store.deviceToken ?: return SyncResult.NotEnrolled
         val snapshot = collector.collect()
 
         return try {
-            val api = ApiFactory.create(serverUrl, deviceToken)
+            val api = apiProvider(serverUrl, deviceToken)
             val sync = api.sync()
             val messages = mutableListOf<String>()
             var appliedVersion = store.appliedPolicyVersion
@@ -98,9 +112,17 @@ class SyncEngine(
             store.updateSyncState(state)
             Log.i(TAG, "sync complete: $state ($messages)")
             SyncResult.Success(state, messages)
+        } catch (e: HttpException) {
+            if (e.code() == 401) {
+                Log.w(TAG, "device token rejected")
+                SyncResult.Unauthorized
+            } else {
+                Log.w(TAG, "sync failed", e)
+                SyncResult.Error(e.readableMessage())
+            }
         } catch (e: Exception) {
             Log.w(TAG, "sync failed", e)
-            SyncResult.Error(e.message ?: e.javaClass.simpleName)
+            SyncResult.Error(e.readableMessage())
         }
     }
 
