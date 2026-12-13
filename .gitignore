@@ -16,3 +16,4 @@ captures/
 .dev.vars
 *.keystore
 keystore.properties
+demo-video/

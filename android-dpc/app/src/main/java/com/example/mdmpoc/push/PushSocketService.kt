@@ -31,6 +31,7 @@ class PushSocketService : Service() {
         .build()
     private var socket: WebSocket? = null
     private var reconnectAttempt = 0
+    private var generation = 0
     private var stopped = false
 
     override fun onCreate() {
@@ -58,6 +59,7 @@ class PushSocketService : Service() {
 
     private fun connect(serverUrl: String, token: String) {
         if (stopped) return
+        val gen = ++generation
         socket?.cancel()
         val request = Request.Builder()
             .url(serverUrl.toWebSocketUrl().trimEnd('/') + "/api/devices/me/ws")
@@ -65,25 +67,30 @@ class PushSocketService : Service() {
             .build()
         socket = client.newWebSocket(request, object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
+                if (gen != generation) return
                 reconnectAttempt = 0
                 android.util.Log.i("MdmPush", "socket connected")
                 updateNotification("Connected")
             }
 
             override fun onMessage(webSocket: WebSocket, text: String) {
+                if (gen != generation) return
                 android.util.Log.i("MdmPush", "message: $text")
                 if (isCommandNotification(text)) MdmSyncWorker.syncNow(applicationContext)
             }
 
             override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+                if (gen != generation) return
                 webSocket.close(1000, null)
             }
 
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
-                scheduleReconnect()
+                if (gen != generation) return
+                scheduleReconnect(gen)
             }
 
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+                if (gen != generation) return
                 android.util.Log.w("MdmPush", "socket failure: ${t.message} code=${response?.code}")
                 if (response?.code == 401) {
                     updateNotification("Re-enrollment required")
@@ -91,17 +98,18 @@ class PushSocketService : Service() {
                     stopSelf()
                     return
                 }
-                scheduleReconnect()
+                scheduleReconnect(gen)
             }
         })
     }
 
-    private fun scheduleReconnect() {
-        if (stopped) return
+    private fun scheduleReconnect(gen: Int) {
+        if (stopped || gen != generation) return
         val delay = (1000L shl reconnectAttempt.coerceAtMost(5)).coerceAtMost(30_000L)
         reconnectAttempt++
         updateNotification("Reconnecting in ${delay / 1000}s")
         handler.postDelayed({
+            if (stopped || gen != generation) return@postDelayed
             val store = DeviceStore(this)
             val serverUrl = store.serverUrl
             val token = store.deviceToken
