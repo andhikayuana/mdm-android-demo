@@ -3,9 +3,6 @@
   "name": "mdm-poc-backend",
   "main": "src/index.ts",
   "compatibility_date": "2025-12-01",
-  "vars": {
-    "JWT_SECRET": "dev-secret-change-me"
-  },
   "d1_databases": [
     {
       "binding": "DB",

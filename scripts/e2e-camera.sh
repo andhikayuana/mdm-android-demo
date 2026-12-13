@@ -50,6 +50,7 @@ say "Building and installing the DPC"
 (cd "$ROOT/android-dpc" && ./gradlew assembleDebug -q)
 "$ADB" install -r "$APK" >/dev/null
 "$ADB" shell pm clear com.example.mdmpoc >/dev/null 2>&1 || true
+"$ADB" shell settings put secure stylus_handwriting_enabled 0 >/dev/null 2>&1 || true
 
 if ! "$ADB" shell dpm list-owners 2>/dev/null | grep -q com.example.mdmpoc; then
   say "Setting Device Owner"

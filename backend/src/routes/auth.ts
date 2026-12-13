@@ -1,4 +1,5 @@
 import { Hono } from 'hono'
+import { checkRateLimit } from '../ratelimit'
 import { loginSchema } from '../schemas'
 import { logLoginFailure, signAdminToken, verifyPassword } from '../auth'
 import type { AppEnv, UserRow } from '../types'
@@ -6,6 +7,9 @@ import type { AppEnv, UserRow } from '../types'
 export const authRoutes = new Hono<AppEnv>()
 
 authRoutes.post('/login', async (c) => {
+  const limited = await checkRateLimit(c, 'login', 10, 60)
+  if (limited) return limited
+
   const body = loginSchema.safeParse(await c.req.json().catch(() => null))
   if (!body.success) return c.json({ error: 'email and password required' }, 400)
   const user = await c.env.DB.prepare('SELECT * FROM users WHERE email = ?')

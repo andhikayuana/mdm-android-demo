@@ -37,6 +37,21 @@ deviceAdminRoutes.get('/:id', adminAuth, async (c) => {
   })
 })
 
+deviceAdminRoutes.delete('/:id', adminAuth, requireRole('SUPER_ADMIN'), async (c) => {
+  const device = await c.env.DB.prepare('SELECT * FROM devices WHERE id = ?')
+    .bind(c.req.param('id'))
+    .first<DeviceRow>()
+  if (!device) return c.json({ error: 'device not found' }, 404)
+
+  await c.env.DB.prepare('DELETE FROM device_commands WHERE device_id = ?').bind(device.id).run()
+  await c.env.DB.prepare('DELETE FROM devices WHERE id = ?').bind(device.id).run()
+  await auditFromContext(c, 'DEVICE_REMOVED', 'DEVICE', device.id, {
+    device_uid: device.device_uid,
+    group_id: device.group_id,
+  })
+  return c.json({ ok: true })
+})
+
 deviceAdminRoutes.post('/:id/commands', adminAuth, requireRole('SUPER_ADMIN', 'OPERATOR'), async (c) => {
   const device = await c.env.DB.prepare('SELECT * FROM devices WHERE id = ?')
     .bind(c.req.param('id'))

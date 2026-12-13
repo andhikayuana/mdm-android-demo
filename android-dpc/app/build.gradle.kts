@@ -30,6 +30,26 @@ android {
         jvmTarget = "17"
     }
 
+    signingConfigs {
+        if (System.getenv("MDM_KEYSTORE") != null) {
+            create("release") {
+                storeFile = file(System.getenv("MDM_KEYSTORE"))
+                storePassword = System.getenv("MDM_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("MDM_KEY_ALIAS")
+                keyPassword = System.getenv("MDM_KEY_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfigs.findByName("release")?.let { signingConfig = it }
+        }
+    }
+
     testOptions {
         unitTests.isReturnDefaultValues = true
     }

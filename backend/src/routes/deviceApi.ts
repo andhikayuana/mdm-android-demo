@@ -1,6 +1,7 @@
 import { Hono } from 'hono'
 import { deviceAuth, randomToken, sha256Hex } from '../auth'
 import { auditFromContext } from '../audit'
+import { checkRateLimit } from '../ratelimit'
 import { ackSchema, enrollSchema, parsePolicy, telemetrySchema } from '../schemas'
 import { groupView, publicDevice } from '../serialize'
 import { isPatchCompliant } from '../compliance'
@@ -10,6 +11,9 @@ import { newId, nowIso } from '../types'
 export const deviceRoutes = new Hono<AppEnv>()
 
 deviceRoutes.post('/enroll', async (c) => {
+  const limited = await checkRateLimit(c, 'enroll', 20, 60)
+  if (limited) return limited
+
   const body = enrollSchema.safeParse(await c.req.json().catch(() => null))
   if (!body.success) return c.json({ error: 'invalid enrollment request', issues: body.error.issues }, 400)
 
@@ -86,6 +90,17 @@ deviceRoutes.post('/enroll', async (c) => {
 })
 
 deviceRoutes.use('/me/*', deviceAuth)
+
+deviceRoutes.post('/me/rotate-token', async (c) => {
+  const device = c.get('device')!
+  const deviceToken = randomToken(32)
+  const deviceTokenHash = await sha256Hex(deviceToken)
+  await c.env.DB.prepare('UPDATE devices SET device_token_hash = ? WHERE id = ?')
+    .bind(deviceTokenHash, device.id)
+    .run()
+  await auditFromContext(c, 'DEVICE_TOKEN_ROTATED', 'DEVICE', device.id)
+  return c.json({ device_token: deviceToken })
+})
 
 deviceRoutes.get('/me/sync', async (c) => {
   const device = c.get('device')!

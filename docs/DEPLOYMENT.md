@@ -26,6 +26,20 @@ pnpm dev               # http://localhost:8787
 
 Run the backend in its own terminal. `pnpm dev` uses a local D1 database stored under `backend/.wrangler/state`.
 
+Local secrets live in `backend/.dev.vars` (gitignored). Copy the example after cloning:
+
+```bash
+cp backend/.dev.vars.example backend/.dev.vars
+# edit JWT_SECRET before sharing a machine
+```
+
+For a deployed Worker, set the secret instead of committing it:
+
+```bash
+cd backend
+npx wrangler secret put JWT_SECRET
+```
+
 Reset all local data:
 
 ```bash
@@ -115,23 +129,17 @@ adb shell am broadcast -a android.intent.action.MASTER_CLEAR
 
 The DPC also runs a WorkManager sync every 15 minutes (the platform minimum), constrained to network connectivity.
 
-### Maestro E2E flow
+### Automated E2E (enrollment → camera disable)
 
-With the backend running, the device installed and set as Device Owner:
+With the backend running and one emulator booted:
 
 ```bash
-TOKEN=$(curl -s -X POST http://localhost:8787/api/enrollment-tokens \
-  -H "authorization: Bearer $(curl -s -X POST http://localhost:8787/api/auth/login \
-    -H 'content-type: application/json' \
-    -d '{"email":"operator@demo.local","password":"operator123"}' \
-    | python3 -c 'import sys,json;print(json.load(sys.stdin)["token"])')" \
-  -H 'content-type: application/json' \
-  -d '{"group_id":"g-default"}' \
-  | python3 -c 'import sys,json;print(json.load(sys.stdin)["token"])')
-
-cd android-dpc
-maestro test -e SERVER_URL=http://10.0.2.2:8787 -e ENROLL_TOKEN=$TOKEN maestro/enrollment-and-sync.yaml
+scripts/e2e-camera.sh
 ```
+
+The script logs in, resets the camera policy, builds/installs the DPC, provisions Device Owner (with retries), enrolls through Maestro, flips `camera_disabled`, syncs, checks camera enforcement (`logcat`, falling back to `dumpsys device_policy` on builds that do not log), verifies the applied policy version, and checks the audit trail. Override `BACKEND_URL`, `ANDROID_SERVER_URL`, `GROUP_NAME`, or credentials with environment variables.
+
+Manual variant: create a token from the admin UI and run `maestro test -e SERVER_URL=http://10.0.2.2:8787 -e ENROLL_TOKEN=$TOKEN android-dpc/maestro/enrollment-and-sync.yaml`.
 
 ### Camera-disable demo
 
@@ -182,4 +190,39 @@ Notes:
 | `Invalid URL port` / enrollment error | Enter the full base URL including `http://` and the port, no trailing path |
 | Emulator won't start: `Not enough space to create userdata partition` | Free at least ~8 GB on the host disk (AVD data partition is 6 GB) |
 | Remote commands not executing immediately | WorkManager's periodic minimum is 15 minutes; tap **Sync Now** or queue `SYNC_POLICY` for the demo |
-| Cleartext HTTP blocked | The PoC sets `cleartextTrafficPermitted="true"` in `network_security_config.xml`; production must use HTTPS |
+| Cleartext HTTP blocked | Debug builds allow cleartext (`src/debug/res/xml/network_security_config.xml`); release builds require HTTPS. Use the debug APK for local demos. |
+
+## 6. Hardening and production notes
+
+### Backend
+
+- **Secrets:** `JWT_SECRET` comes from `.dev.vars` locally and `wrangler secret` when deployed. No secret is committed; `wrangler.jsonc` has no default.
+- **Rate limiting:** login is limited to 10 requests/minute per IP and enrollment to 20/minute. Exceeded requests return `429`, write a `RATE_LIMITED` audit entry, and are stored in the `rate_limits` D1 table.
+- **Audit immutability:** migration `0004_audit_immutable.sql` adds `BEFORE UPDATE`/`BEFORE DELETE` triggers that abort with `audit log is append-only`. Retention is therefore a manual export/cleanup decision.
+- **Token rotation:** `POST /api/devices/me/rotate-token` (device auth) issues a new device token and invalidates the old one; audited as `DEVICE_TOKEN_ROTATED`.
+- **Device revocation:** `DELETE /api/devices/:id` (SUPER_ADMIN only) removes the device and its queued commands; audited as `DEVICE_REMOVED`. The device's next sync returns `401`.
+- **Password hashing:** PBKDF2-SHA256 with 100k iterations keeps within Workers CPU limits. Move to Argon2id or an identity provider for production.
+- **Deployment:** create the D1 database, set the secret, then `wrangler d1 migrations apply DB --remote` and `wrangler deploy`. This PoC was validated locally only.
+
+### Android
+
+- **Cleartext:** allowed only in debug builds. Release builds use `cleartextTrafficPermitted="false"`, so point them at an HTTPS backend.
+- **Release signing:** provide `MDM_KEYSTORE`, `MDM_KEYSTORE_PASSWORD`, `MDM_KEY_ALIAS`, and `MDM_KEY_PASSWORD` to sign `assembleRelease`. Without them the release APK is built unsigned.
+- **R8/ProGuard:** release builds enable `minifyEnabled` + `shrinkResources`; `app/proguard-rules.pro` keeps kotlinx-serialization and silences optional Tink annotations.
+- **Known PoC limits:** WorkManager periodic sync minimum is 15 minutes (no FCM push yet), enrollment is manual (no zero-touch/QR provisioning yet), and `androidx.security:security-crypto` is deprecated upstream.
+
+### API summary
+
+| Method | Path | Role |
+| :--- | :--- | :--- |
+| POST | `/api/auth/login` | public (rate-limited) |
+| GET/POST | `/api/groups`, `PUT /api/groups/:id/policy` | read: all roles, write: SUPER_ADMIN/OPERATOR |
+| POST | `/api/enrollment-tokens` | SUPER_ADMIN/OPERATOR |
+| GET/POST | `/api/devices`, `/api/devices/:id/commands` | read: all roles, commands: SUPER_ADMIN/OPERATOR |
+| DELETE | `/api/devices/:id` | SUPER_ADMIN |
+| POST | `/api/devices/enroll` | public with one-time token (rate-limited) |
+| GET | `/api/devices/me/sync` | device token |
+| POST | `/api/devices/me/telemetry`, `/api/devices/me/commands/:id/ack` | device token |
+| POST | `/api/devices/me/rotate-token` | device token |
+| GET | `/api/audit-logs` | all roles |
+| GET/PUT | `/api/users`, `/api/users/:id/role` | SUPER_ADMIN |
