@@ -83,21 +83,25 @@ Legend: ✅ pass, ❌ fail, ⚠️ blocked/partial. Record actual result and not
 
 ## Automated coverage
 
-Backend (`cd backend && pnpm test`):
+Backend (`cd backend && pnpm test`, 20 tests):
 
-- Enrollment: valid token, expired token, reused token, unknown token.
+- Enrollment: valid token, expired token, reused token, unknown token, QR SVG generation.
 - Policy update: version increment and before/after audit snapshots, invalid policy rejection.
 - RBAC: AUDITOR receives `403` and `ACCESS_DENIED` is logged; read access allowed; user management restricted.
 - Compliance: ISO date comparison; telemetry `COMPLIANT`/`NON_COMPLIANT`.
 - Commands: pending command returned by sync, ack persists and is audited.
+- Audit queries: action filter and pagination without duplicate rows.
+- Hardening: login rate limit with `RATE_LIMITED` audit, DB-level audit immutability, device token rotation, and SUPER_ADMIN-only device revocation with command cleanup.
 
-Android (`cd android-dpc && ./gradlew testDebugUnitTest`):
+Android (`cd android-dpc && ./gradlew testDebugUnitTest`, 19 tests):
 
 - `PolicyApplier`: camera/restrictions/kiosk application, clearing restrictions, non–Device Owner fallback, lock/reboot commands, unsupported command.
 - `ComplianceEvaluator`: patch date comparison and status mapping.
-- `SyncReducer`: sync state reduction.
+- `SyncReducer`: sync state reduction including policy summary.
+- `SyncEngine`: policy apply/no-op, failed apply, 401 handling, command acknowledgement, telemetry fallback.
+- `PolicySummary`: human-readable policy description.
 
-E2E (`scripts/e2e-camera.sh`): resets enrollment, sets Device Owner, enrolls through `maestro/enrollment-and-sync.yaml`, flips the camera policy, syncs through `maestro/sync-only.yaml`, verifies camera enforcement, the device's applied policy version, and the audit trail.
+E2E (`scripts/e2e-camera.sh`): resets enrollment, sets Device Owner (with retries), enrolls through `maestro/enrollment-and-sync.yaml`, flips the camera policy, syncs through `maestro/sync-only.yaml`, verifies camera enforcement, the device's applied policy version, and the audit trail.
 
 ## Executed result snapshots
 

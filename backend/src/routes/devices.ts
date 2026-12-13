@@ -2,6 +2,7 @@ import { Hono } from 'hono'
 import { adminAuth, requireRole } from '../auth'
 import { auditFromContext } from '../audit'
 import { commandCreateSchema } from '../schemas'
+import { noopPushNotifier } from '../push'
 import { groupView, publicDevice } from '../serialize'
 import type { AppEnv, CommandRow, DeviceRow, GroupRow } from '../types'
 import { newId, nowIso } from '../types'
@@ -74,5 +75,6 @@ deviceAdminRoutes.post('/:id/commands', adminAuth, requireRole('SUPER_ADMIN', 'O
     command_id: id,
     type: body.data.type,
   })
+  await noopPushNotifier.notifyDevice(device.id, { command_id: id, type: body.data.type })
   return c.json({ command: { id, device_id: device.id, type: body.data.type, status: 'PENDING', created_at: createdAt } }, 201)
 })
