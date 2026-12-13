@@ -1,10 +1,15 @@
 package com.example.mdmpoc
 
+import android.Manifest
 import android.app.admin.DevicePolicyManager
 import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -23,6 +28,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,10 +43,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleEventObserver
 import com.example.mdmpoc.data.DeviceStore
 import com.example.mdmpoc.data.SyncState
 import com.example.mdmpoc.enroll.EnrollmentManager
+import com.example.mdmpoc.push.PushSocketService
 import com.example.mdmpoc.sync.MdmSyncWorker
 import com.example.mdmpoc.sync.SyncEngine
 import com.example.mdmpoc.sync.SyncResult
@@ -51,6 +59,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val store = DeviceStore(applicationContext)
         MdmSyncWorker.schedulePeriodic(applicationContext)
+        if (store.isEnrolled) PushSocketService.start(applicationContext)
         setContent {
             MaterialTheme(colorScheme = darkColorScheme()) {
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -72,6 +81,18 @@ private fun AppScreen(store: DeviceStore) {
     var banner by remember { mutableStateOf<String?>(null) }
     var deviceOwner by remember { mutableStateOf(isDeviceOwner(context)) }
 
+    val notificationPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) {}
+    LaunchedEffect(Unit) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
     val activity = context as? ComponentActivity
     DisposableEffect(activity) {
         val observer = LifecycleEventObserver { _, event ->
@@ -87,6 +108,7 @@ private fun AppScreen(store: DeviceStore) {
         scope.launch {
             when (val result = SyncEngine(context.applicationContext).sync()) {
                 is SyncResult.Success -> {
+                    PushSocketService.start(context.applicationContext)
                     state = result.state
                     banner = if (result.state.policyStatus == "FAILED") {
                         "Sync failed: policy could not be applied"
@@ -95,10 +117,12 @@ private fun AppScreen(store: DeviceStore) {
                     }
                 }
                 SyncResult.Unauthorized -> {
+                    PushSocketService.stop(context.applicationContext)
                     banner = "Device token rejected. Unenroll and enroll again."
                 }
                 is SyncResult.Error -> banner = "Sync failed: ${result.message}"
                 SyncResult.NotEnrolled -> {
+                    PushSocketService.stop(context.applicationContext)
                     enrolled = false
                     banner = null
                 }
@@ -114,6 +138,7 @@ private fun AppScreen(store: DeviceStore) {
     ) {
         if (!enrolled) {
             EnrollmentScreen(deviceOwner = deviceOwner, onEnrolled = {
+                PushSocketService.start(context.applicationContext)
                 enrolled = true
                 runSync()
             })
@@ -125,6 +150,7 @@ private fun AppScreen(store: DeviceStore) {
                 banner = banner,
                 onSync = ::runSync,
                 onReset = {
+                    PushSocketService.stop(context.applicationContext)
                     store.clear()
                     state = store.toSyncState()
                     enrolled = false
@@ -256,6 +282,11 @@ private fun StatusScreen(
                 },
             )
         }
+        Text(
+            "A foreground notification keeps the command channel connected.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         Button(
             onClick = onSync,
             enabled = !syncing,

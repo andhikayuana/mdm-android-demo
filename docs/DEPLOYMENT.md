@@ -218,7 +218,7 @@ Notes:
 - **Cleartext:** allowed only in debug builds. Release builds use `cleartextTrafficPermitted="false"`, so point them at an HTTPS backend.
 - **Release signing:** provide `MDM_KEYSTORE`, `MDM_KEYSTORE_PASSWORD`, `MDM_KEY_ALIAS`, and `MDM_KEY_PASSWORD` to sign `assembleRelease`. Without them the release APK is built unsigned.
 - **R8/ProGuard:** release builds enable `minifyEnabled` + `shrinkResources`; `app/proguard-rules.pro` keeps kotlinx-serialization and silences optional Tink annotations.
-- **Known PoC limits:** WorkManager periodic sync minimum is 15 minutes (no FCM push yet), enrollment is manual (no zero-touch/QR provisioning yet), and `androidx.security:security-crypto` is deprecated upstream.
+- **Known PoC limits:** push uses a foreground-service WebSocket (WorkManager polling is the fallback), enrollment is manual (no zero-touch/QR provisioning yet), and `androidx.security:security-crypto` is deprecated upstream.
 
 ### API summary
 
@@ -234,5 +234,6 @@ Notes:
 | GET | `/api/devices/me/sync` | device token |
 | POST | `/api/devices/me/telemetry`, `/api/devices/me/commands/:id/ack` | device token |
 | POST | `/api/devices/me/rotate-token` | device token |
+| GET | `/api/devices/me/ws` | device token (WebSocket) |
 | GET | `/api/audit-logs` | all roles |
 | GET/PUT | `/api/users`, `/api/users/:id/role` | SUPER_ADMIN |

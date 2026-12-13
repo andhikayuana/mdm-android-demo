@@ -2,7 +2,7 @@ import { Hono } from 'hono'
 import { adminAuth, requireRole } from '../auth'
 import { auditFromContext } from '../audit'
 import { commandCreateSchema } from '../schemas'
-import { noopPushNotifier } from '../push'
+import { createPushNotifier } from '../push'
 import { groupView, publicDevice } from '../serialize'
 import type { AppEnv, CommandRow, DeviceRow, GroupRow } from '../types'
 import { newId, nowIso } from '../types'
@@ -44,6 +44,7 @@ deviceAdminRoutes.delete('/:id', adminAuth, requireRole('SUPER_ADMIN'), async (c
     .first<DeviceRow>()
   if (!device) return c.json({ error: 'device not found' }, 404)
 
+  await createPushNotifier(c.env).closeDevice(device.id)
   await c.env.DB.prepare('DELETE FROM device_commands WHERE device_id = ?').bind(device.id).run()
   await c.env.DB.prepare('DELETE FROM devices WHERE id = ?').bind(device.id).run()
   await auditFromContext(c, 'DEVICE_REMOVED', 'DEVICE', device.id, {
@@ -75,6 +76,6 @@ deviceAdminRoutes.post('/:id/commands', adminAuth, requireRole('SUPER_ADMIN', 'O
     command_id: id,
     type: body.data.type,
   })
-  await noopPushNotifier.notifyDevice(device.id, { command_id: id, type: body.data.type })
+  await createPushNotifier(c.env).notifyDevice(device.id, { command_id: id, type: body.data.type })
   return c.json({ command: { id, device_id: device.id, type: body.data.type, status: 'PENDING', created_at: createdAt } }, 201)
 })

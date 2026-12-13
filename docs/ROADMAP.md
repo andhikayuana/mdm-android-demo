@@ -2,14 +2,9 @@
 
 Deliberate post-PoC gaps. Nothing here is required for the demo; each item notes the hook already in place.
 
-## Push commands (FCM)
+## Push commands
 
-Commands are currently picked up by the 15-minute WorkManager sync or a manual **Sync Now**. `backend/src/push.ts` defines `PushNotifier` with a no-op implementation, and command creation already calls it. To enable push:
-
-1. Add a `device_push_tokens` table and a device-authenticated endpoint to register the FCM token.
-2. Implement `PushNotifier` with the FCM HTTP v1 API and a service account secret.
-3. Have the Android app request a token and call the registration endpoint, then trigger an immediate sync on data message.
-4. The app needs Google Play services and an explicit user-visible data-sync disclosure.
+Commands are delivered immediately over a per-device WebSocket relay implemented with a Durable Object (`backend/src/pushRelay.ts`). The Android DPC connects from `PushSocketService`; WorkManager remains the offline fallback. FCM is an optional future transport for environments that cannot keep a foreground service alive.
 
 ## Zero-touch / QR provisioning
 

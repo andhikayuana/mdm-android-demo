@@ -9,6 +9,8 @@ import { auditRoutes } from './routes/audit'
 import { userRoutes } from './routes/users'
 import type { AppEnv } from './types'
 
+export { PushRelay } from './pushRelay'
+
 const app = new Hono<AppEnv>()
 
 app.get('/', (c) => c.html(loginPage()))

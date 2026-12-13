@@ -1,6 +1,7 @@
 export interface Env {
   DB: D1Database
   JWT_SECRET: string
+  PUSH?: DurableObjectNamespace
 }
 
 export type Role = 'SUPER_ADMIN' | 'OPERATOR' | 'AUDITOR'

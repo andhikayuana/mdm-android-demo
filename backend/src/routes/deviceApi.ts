@@ -2,11 +2,13 @@ import { Hono } from 'hono'
 import { deviceAuth, randomToken, sha256Hex } from '../auth'
 import { auditFromContext } from '../audit'
 import { checkRateLimit } from '../ratelimit'
+import { createPushNotifier } from '../push'
 import { ackSchema, enrollSchema, parsePolicy, telemetrySchema } from '../schemas'
 import { groupView, publicDevice } from '../serialize'
 import { isPatchCompliant } from '../compliance'
 import type { AppEnv, CommandRow, DeviceRow, GroupRow } from '../types'
 import { newId, nowIso } from '../types'
+
 
 export const deviceRoutes = new Hono<AppEnv>()
 
@@ -91,6 +93,16 @@ deviceRoutes.post('/enroll', async (c) => {
 
 deviceRoutes.use('/me/*', deviceAuth)
 
+deviceRoutes.get('/me/ws', async (c) => {
+  if (c.req.header('upgrade')?.toLowerCase() !== 'websocket') {
+    return c.json({ error: 'expected websocket upgrade' }, 426)
+  }
+  const relay = c.env.PUSH
+  if (!relay) return c.json({ error: 'push relay not configured' }, 501)
+  const device = c.get('device')!
+  return relay.get(relay.idFromName(device.id)).fetch(c.req.raw)
+})
+
 deviceRoutes.post('/me/rotate-token', async (c) => {
   const device = c.get('device')!
   const deviceToken = randomToken(32)
@@ -98,6 +110,7 @@ deviceRoutes.post('/me/rotate-token', async (c) => {
   await c.env.DB.prepare('UPDATE devices SET device_token_hash = ? WHERE id = ?')
     .bind(deviceTokenHash, device.id)
     .run()
+  await createPushNotifier(c.env).closeDevice(device.id)
   await auditFromContext(c, 'DEVICE_TOKEN_ROTATED', 'DEVICE', device.id)
   return c.json({ device_token: deviceToken })
 })

@@ -29,20 +29,25 @@ An end-to-end proof of concept for Android device management: a Cloudflare Worke
 ┌───────────────────┐   enroll / sync / telemetry / ack   ┌────────────────────────────┐
 │  Android DPC      │ ──────────────────────────────────▶ │  Cloudflare Worker (Hono)  │
 │  Device Owner     │ ◀────────────────────────────────── │  /api/* + /ui dashboard    │
-│  WorkManager sync │         policies / commands         └─────────────┬──────────────┘
+│  WebSocket push   │         policies / commands         └─────────────┬──────────────┘
 └─────────┬─────────┘                                                   │
           │ adb / Maestro                                              ▼
 ┌─────────┴─────────┐                                         ┌────────────────────────┐
 │ Emulator/device   │                                         │ D1 (SQLite)            │
 │ API 26–36 tested  │                                         │ users, groups, devices │
 └───────────────────┘                                         │ tokens, commands, audit│
+                                                              └────────────┬───────────┘
+                                                                           │ notify
+                                                              ┌────────────▼───────────┐
+                                                              │ Durable Object relay   │
+                                                              │ (one socket per device)│
                                                               └────────────────────────┘
 Admin browser ──────────────────────────────────────────────▶ /ui (server-rendered)
 ```
 
-- **Backend:** TypeScript on Cloudflare Workers. Hono for routing, Zod for validation, D1 for storage, Vitest (Workers pool) for tests.
+- **Backend:** TypeScript on Cloudflare Workers. Hono for routing, Zod for validation, D1 for storage, Durable Objects for the per-device WebSocket command relay, Vitest (Workers pool) for tests.
 - **Android:** Kotlin + Jetpack Compose. Retrofit/OkHttp for the API, WorkManager for periodic sync, `DevicePolicyManager` for enforcement, EncryptedSharedPreferences for stored credentials.
-- **E2E:** Maestro drives enrollment and sync UI flows; `scripts/e2e-camera.sh` provisions an emulator, enrolls it, flips the camera policy, and verifies enforcement plus the audit trail.
+- **E2E:** Maestro drives enrollment and sync UI flows; `scripts/e2e-camera.sh`, `scripts/e2e-kiosk.sh`, and `scripts/e2e-push.sh` verify enforcement, lock task, and WebSocket command delivery.
 
 ## Screenshots
 
@@ -222,6 +227,7 @@ All admin routes require a bearer JWT; device routes require a device token.
 | POST | `/api/devices/me/telemetry` | Device token |
 | POST | `/api/devices/me/commands/:id/ack` | Device token |
 | POST | `/api/devices/me/rotate-token` | Device token |
+| GET | `/api/devices/me/ws` | Device token (WebSocket upgrade) |
 | GET | `/api/audit-logs` | Any role (filters + pagination) |
 | GET | `/api/users` · PUT `/api/users/:id/role` | SUPER_ADMIN |
 
@@ -240,12 +246,12 @@ Deployment details, full request/response behavior, and production notes: [`docs
 ## Testing
 
 ```bash
-# Backend: 25 tests, Workers runtime + local D1
+# Backend: 28 tests, Workers runtime + local D1
 cd backend
 pnpm test
 pnpm typecheck
 
-# Android: 20 unit tests + Android lint
+# Android: 22 unit tests + Android lint
 cd android-dpc
 ./gradlew testDebugUnitTest lintDebug assembleDebug
 ```
@@ -284,7 +290,7 @@ More: [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
 
 ## Limitations and roadmap
 
-- No push notifications yet: commands wait for the 15-minute periodic sync or a manual sync. A `PushNotifier` hook exists for FCM.
+- Push delivery uses a persistent WebSocket to a Durable Object; WorkManager polling remains the fallback when the socket is down. Android keeps it alive with a foreground-service notification.
 - Enrollment is manual; the QR code carries a JSON payload for the app, not a zero-touch/setup-wizard provisioning payload.
 - Single tenant, local users only (no SSO/OIDC), PBKDF2 rather than Argon2id, no audit export/retention automation.
 - API 31, 33, and 35 rows in the test matrix are pending (no matching emulator images installed); deployment was validated locally, not on Cloudflare.

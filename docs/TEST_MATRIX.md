@@ -7,7 +7,7 @@ Target regression matrix for the MDM PoC. Run against a Device Owner–provision
 | ID | Android version | API level | Image / device | Status |
 | :--- | :--- | :--- | :--- | :--- |
 | A11 | Android 11 | 30 | `Pixel_5` emulator (google_apis) | ☑ (executed) |
-| A12 | Android 12 | 31 | Google APIs emulator or physical | ☐ |
+| A12 | Android 12 | 31 | `Pixel_5_API_31` emulator (google_apis) | ☑ (executed) |
 | A13 | Android 13 | 33 | Google APIs emulator or physical | ☐ |
 | A14 | Android 14 | 34 | `Pixel_9_Pro_API_34` emulator (Play Store) | ☑ (executed) |
 | A15 | Android 15 | 35 | Google APIs emulator or physical | ☐ |
@@ -23,21 +23,21 @@ Legend: ✅ pass, ❌ fail, ⚠️ blocked/partial. Record actual result and not
 
 | # | Step | Expected | A12 | A13 | A14 | A15 |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| 1.1 | Launch DPC before provisioning | Shows `Device Owner: NO` and enrollment screen | ☐ | ☐ | ☑ | ☐ |
-| 1.2 | Provision with `adb shell dpm set-device-owner com.example.mdmpoc/.admin.MyDeviceAdminReceiver` | `Success: Device owner set...` | ☐ | ☐ | ☑ | ☐ |
-| 1.3 | Launch DPC after provisioning | Shows `Device Owner: YES` | ☐ | ☐ | ☑ | ☐ |
-| 1.4 | Enroll with a valid one-time token | Device saved in backend, status screen shown, `DEVICE_ENROLLED` audit entry | ☐ | ☐ | ☑ | ☐ |
+| 1.1 | Launch DPC before provisioning | Shows `Device Owner: NO` and enrollment screen | ☑ | ☐ | ☑ | ☐ |
+| 1.2 | Provision with `adb shell dpm set-device-owner com.example.mdmpoc/.admin.MyDeviceAdminReceiver` | `Success: Device owner set...` | ☑ | ☐ | ☑ | ☐ |
+| 1.3 | Launch DPC after provisioning | Shows `Device Owner: YES` | ☑ | ☐ | ☑ | ☐ |
+| 1.4 | Enroll with a valid one-time token | Device saved in backend, status screen shown, `DEVICE_ENROLLED` audit entry | ☑ | ☐ | ☑ | ☐ |
 | 1.5 | Re-use the same token on another device | Enrollment rejected (`enrollment token already used`), no device row | ☐ | ☐ | ☐ | ☐ |
 | 1.6 | Enroll with an expired token | Enrollment rejected (`enrollment token expired`) | ☐ | ☐ | ☐ | ☐ |
-| 1.7 | Wait for WorkManager or tap **Sync Now** | Telemetry reports OS version, SDK, security patch; backend shows `APPLIED` | ☐ | ☐ | ☑ | ☐ |
+| 1.7 | Wait for WorkManager or tap **Sync Now** | Telemetry reports OS version, SDK, security patch; backend shows `APPLIED` | ☑ | ☐ | ☑ | ☐ |
 
 ### 2. Camera disable
 
 | # | Step | Expected | A12 | A13 | A14 | A15 |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| 2.1 | Operator sets `"camera_disabled": true`, saves policy | `policy_version` increments; `POLICY_UPDATED` audit has before/after | ☐ | ☐ | ☑ | ☐ |
-| 2.2 | Device sync (manual or command) | Device reports `APPLIED` at the new version | ☐ | ☐ | ☑ | ☐ |
-| 2.3 | Open camera app | Camera access blocked by policy; logcat shows `disabled by policy` / `Access ... restricted` | ☐ | ☐ | ☑ | ☐ |
+| 2.1 | Operator sets `"camera_disabled": true`, saves policy | `policy_version` increments; `POLICY_UPDATED` audit has before/after | ☑ | ☐ | ☑ | ☐ |
+| 2.2 | Device sync (manual or command) | Device reports `APPLIED` at the new version | ☑ | ☐ | ☑ | ☐ |
+| 2.3 | Open camera app | Camera access blocked by policy; logcat shows `disabled by policy` / `Access ... restricted` | ☑ | ☐ | ☑ | ☐ |
 | 2.4 | Operator sets `"camera_disabled": false`, device syncs | Camera works again | ☐ | ☐ | ☐ | ☐ |
 
 ### 3. Unknown sources restriction
@@ -59,7 +59,7 @@ Legend: ✅ pass, ❌ fail, ⚠️ blocked/partial. Record actual result and not
 | # | Step | Expected | A12 | A13 | A14 | A15 |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | 5.1 | Operator queues `LOCK_NOW`, device syncs | Device locks; command `ACKED`; `COMMAND_QUEUED` + `COMMAND_ACKED` audit entries | ☐ | ☐ | ☐ | ☐ |
-| 5.2 | Operator queues `SYNC_POLICY`, device syncs | Policy re-fetched/re-applied; command `ACKED` | ☐ | ☐ | ☑ | ☐ |
+| 5.2 | Operator queues `SYNC_POLICY`, device syncs | Policy re-fetched/re-applied; command `ACKED` | ☑ | ☐ | ☑ | ☐ |
 | 5.3 | Operator queues `REBOOT`, device syncs | Device reboots; command acknowledged once it comes back and syncs (may remain `PENDING` until then) | ☐ | ☐ | ☐ | ☐ |
 | 5.4 | Trigger a command while app is not Device Owner | Command reported `FAILED` with a clear message | ☐ | ☐ | ☐ | ☐ |
 
@@ -85,13 +85,13 @@ Legend: ✅ pass, ❌ fail, ⚠️ blocked/partial. Record actual result and not
 
 | # | Step | Expected | A11 | A12 | A13 | A14 | A15 | A16 |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| 8.1 | Install `kiosk-demo`, set `"kiosk_package": "com.example.kioskdemo"`, sync, press Home | Kiosk app is HOME, status bar/keyguard disabled, lock task active | ☑ | ☐ | ☐ | ☐ | ☐ | ☐ |
-| 8.2 | Press Back while locked | Kiosk remains foreground; no escape | ☑ | ☐ | ☐ | ☐ | ☐ | ☐ |
-| 8.3 | Set `"kiosk_package": null` and sync | DPC clears HOME/lock-task state; kiosk exits to the launcher | ☑ | ☐ | ☐ | ☐ | ☐ | ☐ |
+| 8.1 | Install `kiosk-demo`, set `"kiosk_package": "com.example.kioskdemo"`, sync, press Home | Kiosk app is HOME, status bar/keyguard disabled, lock task active | ☑ | ☑ | ☐ | ☐ | ☐ | ☐ |
+| 8.2 | Press Back while locked | Kiosk remains foreground; no escape | ☑ | ☑ | ☐ | ☐ | ☐ | ☐ |
+| 8.3 | Set `"kiosk_package": null` and sync | DPC clears HOME/lock-task state; kiosk exits to the launcher | ☑ | ☑ | ☐ | ☐ | ☐ | ☐ |
 
 ## Automated coverage
 
-Backend (`cd backend && pnpm test`, 25 tests):
+Backend (`cd backend && pnpm test`, 28 tests):
 
 - Enrollment: valid token, expired token, reused token, unknown token, QR SVG generation.
 - Enrollment token management: metadata-only list with derived status, revoke unused token + audit, used-token `409`, auditor list-only access.
@@ -100,15 +100,16 @@ Backend (`cd backend && pnpm test`, 25 tests):
 - Compliance: ISO date comparison; telemetry `COMPLIANT`/`NON_COMPLIANT`.
 - Commands: pending command returned by sync, ack persists and is audited.
 - Audit queries: action filter and pagination without duplicate rows.
-- Hardening: login rate limit with `RATE_LIMITED` audit, DB-level audit immutability, device token rotation, and SUPER_ADMIN-only device revocation with command cleanup.
+- Hardening: login rate limit with `RATE_LIMITED` audit, DB-level audit immutability, device token rotation, SUPER_ADMIN-only device revocation, and WebSocket push endpoint auth.
 
-Android (`cd android-dpc && ./gradlew testDebugUnitTest`, 20 tests):
+Android (`cd android-dpc && ./gradlew testDebugUnitTest`, 22 tests):
 
 - `PolicyApplier`: camera/restrictions/kiosk application (HOME, status bar, keyguard), clearing restrictions, missing kiosk package, non–Device Owner fallback, lock/reboot commands, unsupported command.
 - `ComplianceEvaluator`: patch date comparison and status mapping.
 - `SyncReducer`: sync state reduction including policy summary.
 - `SyncEngine`: policy apply/no-op, failed apply, 401 handling, command acknowledgement, telemetry fallback.
 - `PolicySummary`: human-readable policy description.
+- `PushUrls`: HTTP→WebSocket URL mapping and command notification detection.
 
 E2E (`scripts/e2e-camera.sh`): resets enrollment, sets Device Owner (with retries), enrolls through `maestro/enrollment-and-sync.yaml`, flips the camera policy, syncs through `maestro/sync-only.yaml`, verifies camera enforcement, the device's applied policy version, and the audit trail.
 
@@ -130,8 +131,8 @@ E2E (`scripts/e2e-camera.sh`): resets enrollment, sets Device Owner (with retrie
 
 | Check | Result |
 | :--- | :--- |
-| Backend `pnpm test` | 16/16 passing |
-| Android `./gradlew testDebugUnitTest` | 19/19 passing |
+| Backend `pnpm test` | 28/28 passing |
+| Android `./gradlew testDebugUnitTest` | 22/22 passing |
 | Device Owner provisioning | Pass |
 | Enrollment via Maestro | Pass |
 | Policy update → new version | Pass (`APPLIED`, `COMPLIANT`) |
@@ -142,12 +143,26 @@ E2E (`scripts/e2e-camera.sh`): resets enrollment, sets Device Owner (with retrie
 
 | Check | Result |
 | :--- | :--- |
-| Backend `pnpm test` | 16/16 passing |
-| Android `./gradlew testDebugUnitTest` | 19/19 passing |
+| Backend `pnpm test` | 28/28 passing |
+| Android `./gradlew testDebugUnitTest` | 22/22 passing |
 | Device Owner provisioning | Pass (needed one retry immediately after first boot) |
 | Enrollment via Maestro | Pass |
 | Policy update → new version | Pass (`APPLIED`) |
 | Camera disable enforcement | Pass (`dumpsys device_policy` reports `disable-camera`; CameraService emits no restriction log on this build) |
+| Applied version + audit trail checks in `e2e-camera.sh` | Pass |
+
+### Android 12 (API 31, `Pixel_5_API_31`)
+
+| Check | Result |
+| :--- | :--- |
+| Backend `pnpm test` | 28/28 passing |
+| Android `./gradlew testDebugUnitTest` | 22/22 passing |
+| Device Owner provisioning | Pass |
+| Enrollment via Maestro | Pass |
+| Policy update → new version | Pass (`APPLIED`) |
+| Camera disable enforcement | Pass (CameraService: `disabled by policy`) |
+| Kiosk lock task + policy clear | Pass (`e2e-kiosk.sh`) |
+| WebSocket push to backgrounded DPC | Pass (`e2e-push.sh`, `SYNC_POLICY` ACK in <1s) |
 | Applied version + audit trail checks in `e2e-camera.sh` | Pass |
 
 Notes:
