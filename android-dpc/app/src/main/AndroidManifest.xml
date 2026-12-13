@@ -3,6 +3,10 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
+    <queries>
+        <package android:name="com.example.kioskdemo" />
+    </queries>
+
     <application
         android:name=".MdmApp"
         android:allowBackup="false"

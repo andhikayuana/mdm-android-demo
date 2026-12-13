@@ -2,6 +2,9 @@ appId: com.example.mdmpoc
 name: Reset enrollment
 ---
 - launchApp
+- extendedWaitUntil:
+    visible: "Device Owner: YES"
+    timeout: 20000
 - runFlow:
     when:
       visible:

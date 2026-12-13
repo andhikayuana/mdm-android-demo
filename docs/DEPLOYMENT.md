@@ -156,6 +156,15 @@ adb logcat -d | grep -i "disabled by policy"
 
 5. The device shows `APPLIED` and the change is visible in **Audit Logs** (`POLICY_UPDATED` with before/after policy JSON).
 
+### Kiosk demo
+
+1. Build and install both APKs: `cd android-dpc && ./gradlew assembleDebug`, then install `app/build/outputs/apk/debug/app-debug.apk` and `kiosk-demo/build/outputs/apk/debug/kiosk-demo-debug.apk`.
+2. Set the group policy `"kiosk_package": "com.example.kioskdemo"`, sync the device, then press **Home**. The DPC allowlists the package, makes it HOME, disables the status bar/keyguard, and the kiosk app enters lock task; **Back** and other apps are blocked.
+3. To remove it, set `"kiosk_package": null` and sync. The DPC clears HOME/lock-task state, restores the status bar, and broadcasts the kiosk exit intent.
+4. Automated: `scripts/e2e-kiosk.sh` runs the full enable/clear cycle through Maestro and ADB.
+
+Recovery: if a device is stuck in lock task, `adb shell am force-stop com.example.kioskdemo` and set the launcher home with `adb shell cmd package set-home-activity com.google.android.apps.nexuslauncher/.NexusLauncherActivity`.
+
 ## 4. Removing Device Owner / resetting the test device
 
 ```bash

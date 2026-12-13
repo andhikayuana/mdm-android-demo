@@ -16,3 +16,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "mdm-dpc"
 include(":app")
+include(":kiosk-demo")

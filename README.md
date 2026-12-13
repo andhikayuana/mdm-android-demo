@@ -70,7 +70,7 @@ Admin browser ──────────────────────
 **Device enforcement**
 
 - Device Owner provisioning and a status screen with group, applied policy version, compliance, and policy summary.
-- Enforced policies: camera disable, unknown-source installs, factory-reset restriction.
+- Enforced policies: camera disable, unknown-source installs, factory-reset restriction, and kiosk lock-task mode with a demo kiosk app.
 - Compliance evaluation against a minimum security patch date.
 - Manual **Sync Now** plus a 15-minute periodic WorkManager sync.
 - Enrollment state survives restarts; 401s surface a clear "token rejected" error instead of retrying forever.
@@ -97,9 +97,11 @@ android-dpc/              Android DPC application
   app/src/main/           Compose UI, DevicePolicyManager, sync engine, networking
   app/src/test/           JUnit tests for policy, compliance, sync
   app/src/debug/          Debug-only network security config (cleartext)
+  kiosk-demo/             Minimal kiosk app for lock-task demos
   maestro/                Enrollment, reset, and sync E2E flows
 docs/                     Deployment, test matrix, roadmap, screenshots
 scripts/e2e-camera.sh     Full enrollment → camera-disable E2E
+scripts/e2e-kiosk.sh      Kiosk policy → lock task → policy-clear E2E
 prd.md                    Original product requirements
 ```
 
@@ -194,7 +196,7 @@ Policies are JSON on a group; every save increments `policy_version`, and device
 | `camera_disabled` | boolean | `false` | `DevicePolicyManager.setCameraDisabled` |
 | `disallow_unknown_sources` | boolean | `true` | `UserManager.DISALLOW_INSTALL_UNKNOWN_SOURCES` |
 | `disallow_factory_reset` | boolean | `false` | `UserManager.DISALLOW_FACTORY_RESET` |
-| `kiosk_package` | string \| null | `null` | Stored and displayed; kiosk enforcement is not implemented yet |
+| `kiosk_package` | string \| null | `null` | Allows the package in lock task, sets it as HOME, disables status bar/keyguard; use `com.example.kioskdemo` for the demo |
 | `min_security_patch` | `YYYY-MM-DD` | `2026-01-01` | Device is `COMPLIANT` when its patch date is greater than or equal to this |
 
 Compliance is recomputed on every telemetry post; the device also computes a local fallback if the telemetry call fails.
@@ -243,7 +245,7 @@ cd backend
 pnpm test
 pnpm typecheck
 
-# Android: 19 unit tests + Android lint
+# Android: 20 unit tests + Android lint
 cd android-dpc
 ./gradlew testDebugUnitTest lintDebug assembleDebug
 ```
@@ -251,8 +253,8 @@ cd android-dpc
 Coverage highlights:
 
 - Backend: enrollment (valid/expired/reused), policy versioning and audit snapshots, RBAC denials, compliance dates, commands/acks, audit pagination, rate limits, audit immutability, token rotation, device revocation.
-- Android: policy application and clearing, non–Device Owner fallback, commands, sync reducer, sync engine (apply/no-op/failure/401/acks/telemetry fallback), policy summary.
-- E2E: `scripts/e2e-camera.sh` and the Maestro flows in `android-dpc/maestro/`.
+- Android: policy application and clearing (including kiosk HOME/lock-task state), non–Device Owner fallback, commands, sync reducer, sync engine (apply/no-op/failure/401/acks/telemetry fallback), policy summary.
+- E2E: `scripts/e2e-camera.sh`, `scripts/e2e-kiosk.sh`, and the Maestro flows in `android-dpc/maestro/`.
 
 CI (`.github/workflows/ci.yml`) runs backend tests/typecheck and Android unit tests/lint/debug build on pushes and pull requests.
 
@@ -276,6 +278,7 @@ CI (`.github/workflows/ci.yml`) runs backend tests/typecheck and Android unit te
 | Sync fails with `401` / "token rejected" | Token was rotated, the device was revoked, or the DB was reset; unenroll and enroll again |
 | Camera still works after a policy change | Confirm the device shows `APPLIED` at the new version and tap **Sync Now**; API 36 does not emit the CameraService restriction log |
 | Emulator will not start | It needs roughly 8 GB of free host disk for a 6 GB userdata partition |
+| Kiosk app will not exit after clearing the policy | Run `scripts/e2e-kiosk.sh` for the supported flow; the DPC clears HOME/lock-task state and broadcasts the kiosk exit intent |
 
 More: [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
 
@@ -283,7 +286,6 @@ More: [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
 
 - No push notifications yet: commands wait for the 15-minute periodic sync or a manual sync. A `PushNotifier` hook exists for FCM.
 - Enrollment is manual; the QR code carries a JSON payload for the app, not a zero-touch/setup-wizard provisioning payload.
-- `kiosk_package` is stored but lock-task mode is not enforced.
 - Single tenant, local users only (no SSO/OIDC), PBKDF2 rather than Argon2id, no audit export/retention automation.
 - API 31, 33, and 35 rows in the test matrix are pending (no matching emulator images installed); deployment was validated locally, not on Cloudflare.
 
@@ -294,7 +296,7 @@ See [`docs/ROADMAP.md`](docs/ROADMAP.md) for the implementation notes behind eac
 - [`prd.md`](prd.md) — original requirements and definition of done.
 - [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) — provisioning, demo, hardening, API details, troubleshooting.
 - [`docs/TEST_MATRIX.md`](docs/TEST_MATRIX.md) — environment matrix, checklist, and executed snapshots.
-- [`docs/ROADMAP.md`](docs/ROADMAP.md) — post-PoC work: FCM, zero-touch, kiosk, SSO, platform hardening.
+- [`docs/ROADMAP.md`](docs/ROADMAP.md) — post-PoC work: push delivery, zero-touch, SSO, platform hardening.
 
 ## License
 

@@ -282,6 +282,7 @@ private fun OwnerBadge(deviceOwner: Boolean) {
         text = "Device Owner: ${if (deviceOwner) "YES" else "NO"}",
         color = if (deviceOwner) Color(0xFF2FBF71) else Color(0xFFE5534B),
         style = MaterialTheme.typography.bodyMedium,
+        modifier = Modifier.testTag("owner-badge"),
     )
 }
 

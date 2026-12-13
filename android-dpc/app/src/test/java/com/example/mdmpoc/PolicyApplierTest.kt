@@ -3,6 +3,8 @@ package com.example.mdmpoc
 import android.app.admin.DevicePolicyManager
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.UserManager
 import com.example.mdmpoc.admin.MyDeviceAdminReceiver
 import com.example.mdmpoc.data.Policy
@@ -16,9 +18,20 @@ class PolicyApplierTest {
     private val packageName = "com.example.mdmpoc"
     private val admin = ComponentName(packageName, MyDeviceAdminReceiver::class.java.name)
 
-    private fun context(): Context {
+    private fun context(kioskInstalled: Boolean = true): Context {
         val context = Mockito.mock(Context::class.java)
         Mockito.doReturn(packageName).`when`(context).packageName
+        val packageManager = Mockito.mock(PackageManager::class.java)
+        if (kioskInstalled) {
+            val launch = Mockito.mock(Intent::class.java)
+            Mockito.doReturn(ComponentName("com.example.kiosk", "com.example.kiosk.KioskActivity"))
+                .`when`(launch)
+                .component
+            Mockito.doReturn(launch)
+                .`when`(packageManager)
+                .getLaunchIntentForPackage("com.example.kiosk")
+        }
+        Mockito.doReturn(packageManager).`when`(context).packageManager
         return context
     }
 
@@ -47,6 +60,13 @@ class PolicyApplierTest {
         Mockito.verify(dpm).addUserRestriction(admin, UserManager.DISALLOW_INSTALL_UNKNOWN_SOURCES)
         Mockito.verify(dpm).addUserRestriction(admin, UserManager.DISALLOW_FACTORY_RESET)
         Mockito.verify(dpm).setLockTaskPackages(admin, arrayOf("com.example.kiosk"))
+        Mockito.verify(dpm).setStatusBarDisabled(admin, true)
+        Mockito.verify(dpm).setKeyguardDisabled(admin, true)
+        Mockito.verify(dpm).addPersistentPreferredActivity(
+            Mockito.any(),
+            Mockito.any(),
+            Mockito.any(),
+        )
     }
 
     @Test
@@ -68,6 +88,24 @@ class PolicyApplierTest {
         Mockito.verify(dpm).clearUserRestriction(admin, UserManager.DISALLOW_INSTALL_UNKNOWN_SOURCES)
         Mockito.verify(dpm).clearUserRestriction(admin, UserManager.DISALLOW_FACTORY_RESET)
         Mockito.verify(dpm).setLockTaskPackages(admin, emptyArray())
+        Mockito.verify(dpm).setStatusBarDisabled(admin, false)
+        Mockito.verify(dpm).setKeyguardDisabled(admin, false)
+    }
+
+    @Test
+    fun `reports a missing kiosk package without enabling kiosk mode`() {
+        val dpm = deviceOwnerManager()
+        val applier = PolicyApplier(context(kioskInstalled = false), dpm, admin)
+
+        val result = applier.applyPolicy(Policy(kioskPackage = "com.example.kiosk"))
+
+        assertFalse(result.success)
+        assertTrue(result.messages.any { it.contains("not installed") })
+        Mockito.verify(dpm, Mockito.never()).addPersistentPreferredActivity(
+            Mockito.any(),
+            Mockito.any(),
+            Mockito.any(),
+        )
     }
 
     @Test

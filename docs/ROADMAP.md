@@ -22,15 +22,6 @@ The admin UI renders a QR code containing `{ server_url, enroll_token, group_id 
 
 Current limitations: the enrollment token is single-use and short-lived; there is no APK hosting, signature checksum generation, or setup-wizard integration yet.
 
-## Kiosk / lock task mode
-
-Policies currently set `setCameraDisabled`, unknown-sources, factory-reset restrictions, and a `kiosk_package` value that is stored but not enforced. A kiosk mode needs:
-
-- `setLockTaskPackages(admin, [kioskPackage])` and allow-listed system packages.
-- Launching the kiosk activity (or a dedicated launcher) and handling `LOCK_TASK` exit rules.
-- Status-bar / keyguard behavior and a recovery path for operators.
-- Device-owner-only testing; removing the policy must be possible remotely.
-
 ## Identity and tenancy
 
 - SSO / OIDC instead of local PBKDF2 users, plus MFA for admins.

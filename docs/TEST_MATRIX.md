@@ -81,6 +81,14 @@ Legend: ✅ pass, ❌ fail, ⚠️ blocked/partial. Record actual result and not
 | 7.5 | Audit log filter by `action`, `actor_type`, `target_id` | Filtered, paginated results | ☐ | ☐ | ☑ | ☐ |
 | 7.6 | Attempt to update/delete audit rows via API | No such endpoints exist (append-only) | ☐ | ☐ | ☐ | ☐ |
 
+### 8. Kiosk lock task
+
+| # | Step | Expected | A11 | A12 | A13 | A14 | A15 | A16 |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| 8.1 | Install `kiosk-demo`, set `"kiosk_package": "com.example.kioskdemo"`, sync, press Home | Kiosk app is HOME, status bar/keyguard disabled, lock task active | ☑ | ☐ | ☐ | ☐ | ☐ | ☐ |
+| 8.2 | Press Back while locked | Kiosk remains foreground; no escape | ☑ | ☐ | ☐ | ☐ | ☐ | ☐ |
+| 8.3 | Set `"kiosk_package": null` and sync | DPC clears HOME/lock-task state; kiosk exits to the launcher | ☑ | ☐ | ☐ | ☐ | ☐ | ☐ |
+
 ## Automated coverage
 
 Backend (`cd backend && pnpm test`, 25 tests):
@@ -94,9 +102,9 @@ Backend (`cd backend && pnpm test`, 25 tests):
 - Audit queries: action filter and pagination without duplicate rows.
 - Hardening: login rate limit with `RATE_LIMITED` audit, DB-level audit immutability, device token rotation, and SUPER_ADMIN-only device revocation with command cleanup.
 
-Android (`cd android-dpc && ./gradlew testDebugUnitTest`, 19 tests):
+Android (`cd android-dpc && ./gradlew testDebugUnitTest`, 20 tests):
 
-- `PolicyApplier`: camera/restrictions/kiosk application, clearing restrictions, non–Device Owner fallback, lock/reboot commands, unsupported command.
+- `PolicyApplier`: camera/restrictions/kiosk application (HOME, status bar, keyguard), clearing restrictions, missing kiosk package, non–Device Owner fallback, lock/reboot commands, unsupported command.
 - `ComplianceEvaluator`: patch date comparison and status mapping.
 - `SyncReducer`: sync state reduction including policy summary.
 - `SyncEngine`: policy apply/no-op, failed apply, 401 handling, command acknowledgement, telemetry fallback.
