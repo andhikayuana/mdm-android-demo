@@ -2,6 +2,7 @@ export interface Env {
   DB: D1Database
   JWT_SECRET: string
   PUSH?: DurableObjectNamespace
+  ARTIFACTS?: R2Bucket
 }
 
 export type Role = 'SUPER_ADMIN' | 'OPERATOR' | 'AUDITOR'

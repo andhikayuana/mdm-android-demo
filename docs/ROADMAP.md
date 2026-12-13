@@ -8,14 +8,7 @@ Commands are delivered immediately over a per-device WebSocket relay implemented
 
 ## Zero-touch / QR provisioning
 
-The admin UI renders a QR code containing `{ server_url, enroll_token, group_id }`, which is consumed by the app UI. True Android provisioning requires the device to scan a payload with `PROVISIONING_*` extras, a hosted APK URL, and checksums from a reseller or EMM console. Production flow:
-
-1. Host the signed DPC APK at an HTTPS URL.
-2. Build the `PROVISIONING_DEVICE_ADMIN_PACKAGE_DOWNLOAD_LOCATION`, checksum, and signature-checksum extras.
-3. Encode them in the QR format expected by setup wizard / zero-touch, with the enrollment token delivered separately or embedded in a custom key.
-4. Provision on a factory-reset device before any account is added.
-
-Current limitations: the enrollment token is single-use and short-lived; there is no APK hosting, signature checksum generation, or setup-wizard integration yet.
+QR/setup-wizard provisioning is implemented: `POST /api/provisioning/qr` builds the `PROVISIONING_*` extras, the DPC reads the admin extras bundle, and a worker auto-enrolls the device. The signed APK and checksums are hosted through R2 and the Worker download route. True reseller/DPCM zero-touch (Android Zero-Touch Enrollment) still requires an enterprise reseller or EMM console to register the device and deliver the payload.
 
 ## Identity and tenancy
 

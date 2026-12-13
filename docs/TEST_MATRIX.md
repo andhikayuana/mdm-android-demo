@@ -91,7 +91,7 @@ Legend: ✅ pass, ❌ fail, ⚠️ blocked/partial. Record actual result and not
 
 ## Automated coverage
 
-Backend (`cd backend && pnpm test`, 28 tests):
+Backend (`cd backend && pnpm test`, 31 tests):
 
 - Enrollment: valid token, expired token, reused token, unknown token, QR SVG generation.
 - Enrollment token management: metadata-only list with derived status, revoke unused token + audit, used-token `409`, auditor list-only access.
@@ -101,6 +101,7 @@ Backend (`cd backend && pnpm test`, 28 tests):
 - Commands: pending command returned by sync, ack persists and is audited.
 - Audit queries: action filter and pagination without duplicate rows.
 - Hardening: login rate limit with `RATE_LIMITED` audit, DB-level audit immutability, device token rotation, SUPER_ADMIN-only device revocation, and WebSocket push endpoint auth.
+- Provisioning: setup-wizard extras/checksums, HTTPS URL validation, RBAC, used-token rejection.
 
 Android (`cd android-dpc && ./gradlew testDebugUnitTest`, 22 tests):
 
@@ -131,7 +132,7 @@ E2E (`scripts/e2e-camera.sh`): resets enrollment, sets Device Owner (with retrie
 
 | Check | Result |
 | :--- | :--- |
-| Backend `pnpm test` | 28/28 passing |
+| Backend `pnpm test` | 31/31 passing |
 | Android `./gradlew testDebugUnitTest` | 22/22 passing |
 | Device Owner provisioning | Pass |
 | Enrollment via Maestro | Pass |
@@ -143,7 +144,7 @@ E2E (`scripts/e2e-camera.sh`): resets enrollment, sets Device Owner (with retrie
 
 | Check | Result |
 | :--- | :--- |
-| Backend `pnpm test` | 28/28 passing |
+| Backend `pnpm test` | 31/31 passing |
 | Android `./gradlew testDebugUnitTest` | 22/22 passing |
 | Device Owner provisioning | Pass (needed one retry immediately after first boot) |
 | Enrollment via Maestro | Pass |
@@ -155,7 +156,7 @@ E2E (`scripts/e2e-camera.sh`): resets enrollment, sets Device Owner (with retrie
 
 | Check | Result |
 | :--- | :--- |
-| Backend `pnpm test` | 28/28 passing |
+| Backend `pnpm test` | 31/31 passing |
 | Android `./gradlew testDebugUnitTest` | 22/22 passing |
 | Device Owner provisioning | Pass |
 | Enrollment via Maestro | Pass |

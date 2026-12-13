@@ -17,6 +17,12 @@
       "new_sqlite_classes": ["PushRelay"]
     }
   ],
+  "r2_buckets": [
+    {
+      "binding": "ARTIFACTS",
+      "bucket_name": "mdm-poc-artifacts"
+    }
+  ],
   "d1_databases": [
     {
       "binding": "DB",

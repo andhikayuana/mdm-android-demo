@@ -69,7 +69,8 @@ Admin browser ──────────────────────
 - Device groups with versioned policies and before/after audit snapshots.
 - One-time enrollment tokens with expiry, a rendered QR code, and list/revoke management in the admin UI.
 - Device inventory with model, UID, OS, security patch, policy/compliance status, and last-seen time.
-- Remote commands: `SYNC_POLICY`, `LOCK_NOW`, `REBOOT`, with device acknowledgements.
+- Remote commands: `SYNC_POLICY`, `LOCK_NOW`, `REBOOT`, with WebSocket wake-up and device acknowledgements.
+- QR setup-wizard provisioning with a signed APK hosted via R2.
 - Device detail panel with the group policy and recent command history.
 
 **Device enforcement**
@@ -107,6 +108,8 @@ android-dpc/              Android DPC application
 docs/                     Deployment, test matrix, roadmap, screenshots
 scripts/e2e-camera.sh     Full enrollment → camera-disable E2E
 scripts/e2e-kiosk.sh      Kiosk policy → lock task → policy-clear E2E
+scripts/e2e-push.sh       WebSocket push → background sync E2E
+scripts/provisioning-qr.sh Signed APK → setup-wizard QR
 prd.md                    Original product requirements
 ```
 
@@ -228,6 +231,8 @@ All admin routes require a bearer JWT; device routes require a device token.
 | POST | `/api/devices/me/commands/:id/ack` | Device token |
 | POST | `/api/devices/me/rotate-token` | Device token |
 | GET | `/api/devices/me/ws` | Device token (WebSocket upgrade) |
+| POST | `/api/provisioning/qr` | SUPER_ADMIN/OPERATOR (setup-wizard payload + QR) |
+| GET | `/downloads/dpc.apk` | Public APK download for provisioning |
 | GET | `/api/audit-logs` | Any role (filters + pagination) |
 | GET | `/api/users` · PUT `/api/users/:id/role` | SUPER_ADMIN |
 
@@ -246,7 +251,7 @@ Deployment details, full request/response behavior, and production notes: [`docs
 ## Testing
 
 ```bash
-# Backend: 28 tests, Workers runtime + local D1
+# Backend: 31 tests, Workers runtime + local D1
 cd backend
 pnpm test
 pnpm typecheck
@@ -258,7 +263,7 @@ cd android-dpc
 
 Coverage highlights:
 
-- Backend: enrollment (valid/expired/reused), policy versioning and audit snapshots, RBAC denials, compliance dates, commands/acks, audit pagination, rate limits, audit immutability, token rotation, device revocation.
+- Backend: enrollment (valid/expired/reused), policy versioning and audit snapshots, RBAC denials, compliance dates, commands/acks, audit pagination, rate limits, audit immutability, token rotation, device revocation, WebSocket push auth, provisioning QR.
 - Android: policy application and clearing (including kiosk HOME/lock-task state), non–Device Owner fallback, commands, sync reducer, sync engine (apply/no-op/failure/401/acks/telemetry fallback), policy summary.
 - E2E: `scripts/e2e-camera.sh`, `scripts/e2e-kiosk.sh`, and the Maestro flows in `android-dpc/maestro/`.
 
@@ -291,9 +296,9 @@ More: [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
 ## Limitations and roadmap
 
 - Push delivery uses a persistent WebSocket to a Durable Object; WorkManager polling remains the fallback when the socket is down. Android keeps it alive with a foreground-service notification.
-- Enrollment is manual; the QR code carries a JSON payload for the app, not a zero-touch/setup-wizard provisioning payload.
+- QR/setup-wizard provisioning is supported through `POST /api/provisioning/qr`; reseller/DPCM zero-touch still requires an EMM console or reseller.
 - Single tenant, local users only (no SSO/OIDC), PBKDF2 rather than Argon2id, no audit export/retention automation.
-- API 31, 33, and 35 rows in the test matrix are pending (no matching emulator images installed); deployment was validated locally, not on Cloudflare.
+- API 31 is in the executed matrix; 33 and 35 are still pending. The backend and WebSocket push are deployed at `https://mdm-poc-backend.yuana.workers.dev`.
 
 See [`docs/ROADMAP.md`](docs/ROADMAP.md) for the implementation notes behind each item.
 

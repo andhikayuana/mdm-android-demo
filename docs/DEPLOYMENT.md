@@ -156,6 +156,15 @@ adb logcat -d | grep -i "disabled by policy"
 
 5. The device shows `APPLIED` and the change is visible in **Audit Logs** (`POLICY_UPDATED` with before/after policy JSON).
 
+### QR provisioning
+
+1. Build a signed release APK and upload it to the R2 bucket:
+   `source ~/.config/mdm-demo/keystore.env && (cd android-dpc && ./gradlew :app:assembleRelease)`
+   `cd backend && wrangler r2 object put mdm-poc-artifacts/dpc.apk --file=../android-dpc/app/build/outputs/apk/release/app-release.apk --content-type=application/vnd.android.package-archive --remote`
+2. Generate a setup-wizard QR: `scripts/provisioning-qr.sh` (defaults to the deployed Worker and `/downloads/dpc.apk`; override `SERVER_URL`, `APK_URL`, `APK`, or `OUT_DIR`). It creates a one-time token, computes the APK and signing-certificate SHA-256 checksums, and writes an SVG plus JSON payload to `/tmp`.
+3. Factory-reset a device/emulator, tap the setup wizard six times, scan the QR, and let it download the signed APK and provision the DPC as Device Owner. The DPC reads `PROVISIONING_ADMIN_EXTRAS_BUNDLE` and auto-enrolls through `ProvisioningEnrollWorker`.
+4. The QR embeds a one-time token: treat the SVG/JSON as a secret and regenerate it if the scan is delayed.
+
 ### Kiosk demo
 
 1. Build and install both APKs: `cd android-dpc && ./gradlew assembleDebug`, then install `app/build/outputs/apk/debug/app-debug.apk` and `kiosk-demo/build/outputs/apk/debug/kiosk-demo-debug.apk`.
@@ -211,14 +220,14 @@ Notes:
 - **Token rotation:** `POST /api/devices/me/rotate-token` (device auth) issues a new device token and invalidates the old one; audited as `DEVICE_TOKEN_ROTATED`.
 - **Device revocation:** `DELETE /api/devices/:id` (SUPER_ADMIN only) removes the device and its queued commands; audited as `DEVICE_REMOVED`. The device's next sync returns `401`.
 - **Password hashing:** PBKDF2-SHA256 with 100k iterations keeps within Workers CPU limits. Move to Argon2id or an identity provider for production.
-- **Deployment:** create the D1 database, set the secret, then `wrangler d1 migrations apply DB --remote` and `wrangler deploy`. This PoC was validated locally only.
+- **Deployment:** the demo Worker is deployed at `https://mdm-poc-backend.yuana.workers.dev` with D1 `mdm-poc`, the `PushRelay` Durable Object, and the `mdm-poc-artifacts` R2 bucket. Reproduce with `wrangler d1 create mdm-poc`, update `database_id`, `wrangler r2 bucket create mdm-poc-artifacts`, `wrangler secret put JWT_SECRET`, `wrangler d1 migrations apply DB --remote`, `wrangler d1 execute DB --remote --file=seed.sql`, and `wrangler deploy`.
 
 ### Android
 
 - **Cleartext:** allowed only in debug builds. Release builds use `cleartextTrafficPermitted="false"`, so point them at an HTTPS backend.
 - **Release signing:** provide `MDM_KEYSTORE`, `MDM_KEYSTORE_PASSWORD`, `MDM_KEY_ALIAS`, and `MDM_KEY_PASSWORD` to sign `assembleRelease`. Without them the release APK is built unsigned.
 - **R8/ProGuard:** release builds enable `minifyEnabled` + `shrinkResources`; `app/proguard-rules.pro` keeps kotlinx-serialization and silences optional Tink annotations.
-- **Known PoC limits:** push uses a foreground-service WebSocket (WorkManager polling is the fallback), enrollment is manual (no zero-touch/QR provisioning yet), and `androidx.security:security-crypto` is deprecated upstream.
+- **Known PoC limits:** push uses a foreground-service WebSocket (WorkManager polling is the fallback); reseller/DPCM zero-touch is not implemented, and `androidx.security:security-crypto` is deprecated upstream.
 
 ### API summary
 
@@ -235,5 +244,6 @@ Notes:
 | POST | `/api/devices/me/telemetry`, `/api/devices/me/commands/:id/ack` | device token |
 | POST | `/api/devices/me/rotate-token` | device token |
 | GET | `/api/devices/me/ws` | device token (WebSocket) |
+| POST | `/api/provisioning/qr` | SUPER_ADMIN/OPERATOR |
 | GET | `/api/audit-logs` | all roles |
 | GET/PUT | `/api/users`, `/api/users/:id/role` | SUPER_ADMIN |
