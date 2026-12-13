@@ -128,8 +128,8 @@ E2E (`scripts/e2e-camera.sh`): resets enrollment, sets Device Owner (with retrie
 
 | Check | Result |
 | :--- | :--- |
-| Backend `pnpm test` | 13/13 passing |
-| Android `./gradlew testDebugUnitTest` | 12/12 passing |
+| Backend `pnpm test` | 31/31 passing |
+| Android `./gradlew testDebugUnitTest` | 22/22 passing |
 | Device Owner provisioning | Pass |
 | Enrollment via Maestro | Pass |
 | Policy update v2 → v3 | Pass (`APPLIED`, `COMPLIANT`) |

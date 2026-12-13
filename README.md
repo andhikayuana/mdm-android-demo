@@ -2,7 +2,7 @@
 
 An end-to-end proof of concept for Android device management: a Cloudflare Workers + D1 backend with a server-rendered admin dashboard, and a custom Kotlin Device Policy Controller (DPC) that runs in Device Owner mode.
 
-> **Status:** proof of concept, verified end-to-end on Android 11 (API 30), 14 (API 34), and 16 (API 36) emulators. See [`docs/TEST_MATRIX.md`](docs/TEST_MATRIX.md) for executed results and pending rows. It is not production-hardened; known gaps are in [`docs/ROADMAP.md`](docs/ROADMAP.md).
+> **Status:** proof of concept, verified end-to-end on Android 11–16 (API 30, 31, 33, 34, 35, 36) emulators, including kiosk lock task and WebSocket push. See [`docs/TEST_MATRIX.md`](docs/TEST_MATRIX.md) for results; the QR provisioning scan remains manual. It is not production-hardened; known gaps are in [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
 ## Contents
 
