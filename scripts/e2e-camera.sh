@@ -52,7 +52,15 @@ say "Building and installing the DPC"
 "$ADB" shell pm clear com.example.mdmpoc >/dev/null 2>&1 || true
 "$ADB" shell settings put secure stylus_handwriting_enabled 0 >/dev/null 2>&1 || true
 
-if ! "$ADB" shell dpm list-owners 2>/dev/null | grep -q com.example.mdmpoc; then
+is_device_owner() {
+  "$ADB" shell dumpsys device_policy 2>/dev/null | awk '
+    /Device Owner:/ { in_owner = 1 }
+    in_owner && /package=com.example.mdmpoc/ { found = 1 }
+    in_owner && /^[[:space:]]*$/ { in_owner = 0 }
+    END { exit(found ? 0 : 1) }'
+}
+
+if ! is_device_owner; then
   say "Setting Device Owner"
   for attempt in 1 2 3 4 5; do
     if "$ADB" shell dpm set-device-owner com.example.mdmpoc/.admin.MyDeviceAdminReceiver; then
@@ -60,8 +68,7 @@ if ! "$ADB" shell dpm list-owners 2>/dev/null | grep -q com.example.mdmpoc; then
     fi
     sleep 5
   done
-  "$ADB" shell dpm list-owners 2>/dev/null | grep -q com.example.mdmpoc || \
-    die "could not set Device Owner (factory reset the emulator, remove accounts, then retry)"
+  is_device_owner || die "could not set Device Owner (factory reset the emulator, remove accounts, then retry)"
 fi
 
 say "Creating enrollment token"
