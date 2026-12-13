@@ -1,0 +1,12 @@
+appId: com.example.mdmpoc
+name: Manual sync
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Sync Now"
+    timeout: 30000
+- tapOn: "Sync Now"
+- extendedWaitUntil:
+    visible: "Sync complete"
+    timeout: 30000
+- assertVisible: "APPLIED"

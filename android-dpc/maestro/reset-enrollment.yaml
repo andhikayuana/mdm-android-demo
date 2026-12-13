@@ -1,0 +1,12 @@
+appId: com.example.mdmpoc
+name: Reset enrollment
+---
+- launchApp
+- runFlow:
+    when:
+      visible:
+        id: "unenroll"
+    commands:
+      - tapOn:
+          id: "unenroll"
+- assertVisible: "Enroll Device"

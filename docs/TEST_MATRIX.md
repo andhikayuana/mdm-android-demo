@@ -6,10 +6,12 @@ Target regression matrix for the MDM PoC. Run against a Device Owner–provision
 
 | ID | Android version | API level | Image / device | Status |
 | :--- | :--- | :--- | :--- | :--- |
+| A11 | Android 11 | 30 | `Pixel_5` emulator (google_apis) | ☑ (executed) |
 | A12 | Android 12 | 31 | Google APIs emulator or physical | ☐ |
 | A13 | Android 13 | 33 | Google APIs emulator or physical | ☐ |
-| A14 | Android 14 | 34 | `Pixel_9_Pro_API_34` emulator | ☑ (executed) |
+| A14 | Android 14 | 34 | `Pixel_9_Pro_API_34` emulator (Play Store) | ☑ (executed) |
 | A15 | Android 15 | 35 | Google APIs emulator or physical | ☐ |
+| A16 | Android 16 | 36 | `Pixel_Tablet` emulator (Play Store, 16 KB pages) | ☑ (executed) |
 
 Prerequisites per device: backend reachable, fresh enrollment token, app installed, `dpm set-device-owner` succeeded, `adb logcat` available.
 
@@ -95,9 +97,11 @@ Android (`cd android-dpc && ./gradlew testDebugUnitTest`):
 - `ComplianceEvaluator`: patch date comparison and status mapping.
 - `SyncReducer`: sync state reduction.
 
-E2E (`maestro/enrollment-and-sync.yaml`): enrollment UI + manual sync on a Device Owner emulator.
+E2E (`scripts/e2e-camera.sh`): resets enrollment, sets Device Owner, enrolls through `maestro/enrollment-and-sync.yaml`, flips the camera policy, syncs through `maestro/sync-only.yaml`, verifies camera enforcement, the device's applied policy version, and the audit trail.
 
-## Executed result snapshot (Android 14, API 34)
+## Executed result snapshots
+
+### Android 14 (API 34, `Pixel_9_Pro_API_34`)
 
 | Check | Result |
 | :--- | :--- |
@@ -108,3 +112,33 @@ E2E (`maestro/enrollment-and-sync.yaml`): enrollment UI + manual sync on a Devic
 | Policy update v2 → v3 | Pass (`APPLIED`, `COMPLIANT`) |
 | Camera disable enforcement | Pass (CameraService: `disabled by policy`) |
 | Audit trail (`DEVICE_ENROLLED`, `POLICY_UPDATED`, `COMMAND_QUEUED`, `COMMAND_ACKED`) | Pass |
+
+### Android 11 (API 30, `Pixel_5`)
+
+| Check | Result |
+| :--- | :--- |
+| Backend `pnpm test` | 16/16 passing |
+| Android `./gradlew testDebugUnitTest` | 19/19 passing |
+| Device Owner provisioning | Pass |
+| Enrollment via Maestro | Pass |
+| Policy update → new version | Pass (`APPLIED`, `COMPLIANT`) |
+| Camera disable enforcement | Pass (CameraService: `disabled by policy`) |
+| Applied version + audit trail checks in `e2e-camera.sh` | Pass |
+
+### Android 16 (API 36, `Pixel_Tablet`)
+
+| Check | Result |
+| :--- | :--- |
+| Backend `pnpm test` | 16/16 passing |
+| Android `./gradlew testDebugUnitTest` | 19/19 passing |
+| Device Owner provisioning | Pass (needed one retry immediately after first boot) |
+| Enrollment via Maestro | Pass |
+| Policy update → new version | Pass (`APPLIED`) |
+| Camera disable enforcement | Pass (`dumpsys device_policy` reports `disable-camera`; CameraService emits no restriction log on this build) |
+| Applied version + audit trail checks in `e2e-camera.sh` | Pass |
+
+Notes:
+
+- On API 36, `dpm set-device-owner` can fail with a spurious "already some accounts" error during the first boot; the script retries five times.
+- On API 36, `adb shell pm clear` is blocked for the Device Owner app; the script unenrolls through the app UI instead.
+- API 31/33/35 remain pending (no matching emulator image installed).
