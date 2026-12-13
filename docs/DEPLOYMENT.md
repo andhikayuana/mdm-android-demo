@@ -217,7 +217,8 @@ Notes:
 | :--- | :--- | :--- |
 | POST | `/api/auth/login` | public (rate-limited) |
 | GET/POST | `/api/groups`, `PUT /api/groups/:id/policy` | read: all roles, write: SUPER_ADMIN/OPERATOR |
-| POST | `/api/enrollment-tokens` | SUPER_ADMIN/OPERATOR |
+| POST/GET | `/api/enrollment-tokens` | create: SUPER_ADMIN/OPERATOR, list: all roles (metadata only) |
+| DELETE | `/api/enrollment-tokens/:id` | SUPER_ADMIN/OPERATOR (unused tokens only) |
 | GET/POST | `/api/devices`, `/api/devices/:id/commands` | read: all roles, commands: SUPER_ADMIN/OPERATOR |
 | DELETE | `/api/devices/:id` | SUPER_ADMIN |
 | POST | `/api/devices/enroll` | public with one-time token (rate-limited) |

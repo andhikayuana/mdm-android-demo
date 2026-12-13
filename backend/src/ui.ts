@@ -112,13 +112,18 @@ export function dashboardPage(): string {
   <section id="tab-enroll" class="panel">
     <div class="card">
       <h3>Generate enrollment token</h3>
-      <div class="row">
+      <div class="row" id="token-create-row">
         <select id="token-group"></select>
         <button class="primary" onclick="createToken()">Generate</button>
       </div>
-      <p class="muted">One-time token, valid 24h by default. Give the token and server URL to the device.</p>
+      <p class="muted" id="token-create-hint">One-time token, valid 24h by default. Give the token and server URL to the device.</p>
       <div id="token-result"></div>
     </div>
+    <div class="row" style="justify-content:space-between;margin:12px 0 10px">
+      <span class="muted">Tokens are shown once at creation. Revoke unused tokens to invalidate them.</span>
+      <button onclick="loadTokens()">Refresh</button>
+    </div>
+    <div id="tokens"></div>
   </section>
 
   <section id="tab-audit" class="panel">
@@ -131,7 +136,12 @@ export function dashboardPage(): string {
           <option value="DEVICE">DEVICE</option>
         </select>
         <input id="audit-target" placeholder="target id">
-        <button onclick="loadAudit()">Filter</button>
+        <select id="audit-limit" onchange="loadAudit(true)">
+          <option value="25">25 / page</option>
+          <option value="50" selected>50 / page</option>
+          <option value="100">100 / page</option>
+        </select>
+        <button onclick="loadAudit(true)">Filter</button>
       </div>
     </div>
     <div id="audit"></div>
@@ -156,6 +166,10 @@ const canWrite = store.user && (store.user.role === 'SUPER_ADMIN' || store.user.
 document.getElementById('whoami').textContent = store.user ? store.user.email : '';
 document.getElementById('role').textContent = store.user ? store.user.role : '';
 if (store.user && store.user.role === 'SUPER_ADMIN') document.getElementById('users-tab-btn').style.display = '';
+if (!canWrite) {
+  document.getElementById('token-create-row').style.display = 'none';
+  document.getElementById('token-create-hint').style.display = 'none';
+}
 
 function esc(value) {
   return String(value == null ? '' : value).replace(/[&<>"']/g, function (ch) {
@@ -184,7 +198,8 @@ function showTab(name) {
   document.querySelectorAll('section.panel').forEach(function (s) { s.classList.toggle('active', s.id === 'tab-' + name); });
   if (name === 'groups') loadGroups();
   if (name === 'devices') loadDevices();
-  if (name === 'audit') loadAudit();
+  if (name === 'enroll') loadTokens();
+  if (name === 'audit') loadAudit(true);
   if (name === 'users') loadUsers();
 }
 
@@ -251,18 +266,19 @@ async function showDevice(deviceId) {
   if (!data) return;
   const d = data.device;
   const commands = data.commands.map(function (cmd) {
-    return '<tr><td>' + esc(cmd.type) + '</td><td><span class="tag">' + esc(cmd.status) + '</span></td><td class="muted">' + esc(cmd.result_message || '') + '</td><td class="muted">' + esc(cmd.created_at) + '</td></tr>';
-  }).join('') || '<tr><td colspan="4" class="muted">No commands</td></tr>';
+    return '<tr><td>' + esc(cmd.type) + '</td><td><span class="tag">' + esc(cmd.status) + '</span></td><td class="muted">' + esc(cmd.result_message || '') + '</td><td class="muted">' + esc(cmd.created_at) + '</td><td class="muted">' + esc(cmd.acked_at || '-') + '</td></tr>';
+  }).join('') || '<tr><td colspan="5" class="muted">No commands</td></tr>';
   const policy = data.group ? JSON.stringify(data.group.policy, null, 2) : '(group missing)';
   document.getElementById('device-detail').innerHTML = '<div class="card">'
     + '<div class="row" style="justify-content:space-between"><h3>' + esc(d.manufacturer) + ' ' + esc(d.model) + '</h3>'
-    + '<button onclick="clearDeviceDetail()">Close</button></div>'
+    + '<span><button id="detail-refresh">Refresh</button> <button onclick="clearDeviceDetail()">Close</button></span></div>'
     + '<p class="muted">UID ' + esc(d.device_uid) + ' · OS ' + esc(d.os_version) + ' (SDK ' + d.sdk_int + ') · patch ' + esc(d.security_patch) + ' · last seen ' + esc(d.last_seen_at || 'never') + '</p>'
     + '<h3>Group policy' + (data.group ? ' (v' + data.group.policy_version + ')' : '') + '</h3>'
     + '<pre>' + esc(policy) + '</pre>'
     + '<h3>Recent commands</h3>'
-    + '<table><thead><tr><th>Type</th><th>Status</th><th>Result</th><th>Queued</th></tr></thead><tbody>' + commands + '</tbody></table>'
+    + '<table><thead><tr><th>Type</th><th>Status</th><th>Result</th><th>Queued</th><th>Acked</th></tr></thead><tbody>' + commands + '</tbody></table>'
     + '</div>';
+  document.getElementById('detail-refresh').onclick = function () { showDevice(d.id); };
 }
 async function queueCommand(deviceId, type) {
   if (type === 'REBOOT' && !confirm('Queue remote reboot for this device?')) return;
@@ -282,9 +298,32 @@ async function createToken() {
   document.querySelectorAll('button[data-copy]').forEach(function (btn) {
     btn.onclick = function () { copyText(btn.dataset.copy); };
   });
+  loadTokens();
 }
 function copyText(text) {
   navigator.clipboard.writeText(text).then(function () { toast('Copied'); }, function () { toast('Copy failed'); });
+}
+async function loadTokens() {
+  const data = await api('/api/enrollment-tokens');
+  if (!data) return;
+  const host = document.getElementById('tokens');
+  if (!data.tokens.length) { host.innerHTML = '<p class="muted">No enrollment tokens yet.</p>'; return; }
+  host.innerHTML = '<table><thead><tr><th>Group</th><th>Status</th><th>Expires</th><th>Used</th><th>Created by</th><th>Actions</th></tr></thead><tbody>'
+    + data.tokens.map(function (token) {
+      const tagClass = token.status === 'ACTIVE' ? 'ok' : (token.status === 'EXPIRED' ? 'bad' : '');
+      const revoke = canWrite && token.status === 'ACTIVE'
+        ? '<button class="danger" data-revoke="' + esc(token.id) + '">Revoke</button>'
+        : '<span class="muted">-</span>';
+      return '<tr><td>' + esc(token.group_name) + '</td><td><span class="tag ' + tagClass + '">' + esc(token.status) + '</span></td><td class="muted">' + esc(token.expires_at) + '</td><td class="muted">' + esc(token.used_at || '-') + '</td><td class="muted">' + esc(token.created_by_email || token.created_by) + '</td><td>' + revoke + '</td></tr>';
+    }).join('') + '</tbody></table>';
+  document.querySelectorAll('button[data-revoke]').forEach(function (btn) {
+    btn.onclick = function () { revokeToken(btn.dataset.revoke); };
+  });
+}
+async function revokeToken(id) {
+  if (!confirm('Revoke this enrollment token? Devices that have not enrolled yet will no longer be able to use it.')) return;
+  const data = await api('/api/enrollment-tokens/' + encodeURIComponent(id), { method: 'DELETE' });
+  if (data) { toast('Token revoked'); loadTokens(); }
 }
 
 async function loadUsers() {
@@ -307,21 +346,38 @@ async function updateRole(userId, role) {
   if (data) { toast('Role updated to ' + role); loadUsers(); }
 }
 
-async function loadAudit() {
+var auditOffset = 0;
+async function loadAudit(reset) {
+  if (reset) auditOffset = 0;
   const params = new URLSearchParams();
   const action = document.getElementById('audit-action').value.trim();
   const actor = document.getElementById('audit-actor').value;
   const target = document.getElementById('audit-target').value.trim();
+  const limit = Number(document.getElementById('audit-limit').value) || 50;
   if (action) params.set('action', action);
   if (actor) params.set('actor_type', actor);
   if (target) params.set('target_id', target);
+  params.set('limit', String(limit));
+  params.set('offset', String(auditOffset));
   const data = await api('/api/audit-logs?' + params.toString());
   if (!data) return;
-  document.getElementById('audit').innerHTML = '<p class="muted">' + data.total + ' entries</p>'
+  const start = data.total ? data.offset + 1 : 0;
+  const end = Math.min(data.offset + data.items.length, data.total);
+  const pager = '<div class="row" style="justify-content:space-between;margin-bottom:8px">'
+    + '<span class="muted">Showing ' + start + '–' + end + ' of ' + data.total + '</span>'
+    + '<span><button data-page="prev"' + (data.offset > 0 ? '' : ' disabled') + '>Previous</button> '
+    + '<button data-page="next"' + (data.offset + limit < data.total ? '' : ' disabled') + '>Next</button></span></div>';
+  document.getElementById('audit').innerHTML = pager
     + '<table><thead><tr><th>When</th><th>Actor</th><th>Action</th><th>Target</th><th>Before</th><th>After</th></tr></thead><tbody>'
     + data.items.map(function (row) {
       return '<tr><td class="muted">' + esc(row.created_at) + '</td><td>' + esc(row.actor_type) + ' ' + esc(row.actor_id) + '</td><td><strong>' + esc(row.action) + '</strong></td><td>' + esc(row.target_type) + ' ' + esc(row.target_id) + '</td><td><details><summary>' + (row.before_json ? 'before' : '-') + '</summary><code style="font-size:11px">' + esc(row.before_json ? JSON.stringify(row.before_json) : '') + '</code></details></td><td><details><summary>' + (row.after_json ? 'after' : '-') + '</summary><code style="font-size:11px">' + esc(row.after_json ? JSON.stringify(row.after_json) : '') + '</code></details></td></tr>';
     }).join('') + '</tbody></table>';
+  document.querySelectorAll('button[data-page]').forEach(function (btn) {
+    btn.onclick = function () {
+      auditOffset = btn.dataset.page === 'next' ? auditOffset + limit : Math.max(auditOffset - limit, 0);
+      loadAudit();
+    };
+  });
 }
 
 loadGroups();

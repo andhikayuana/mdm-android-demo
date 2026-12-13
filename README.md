@@ -62,7 +62,7 @@ Admin browser ──────────────────────
 
 - JWT login with three roles: `SUPER_ADMIN`, `OPERATOR`, `AUDITOR`; every sensitive route is role-checked.
 - Device groups with versioned policies and before/after audit snapshots.
-- One-time enrollment tokens with expiry, optional TTL, and a rendered QR code in the admin UI.
+- One-time enrollment tokens with expiry, a rendered QR code, and list/revoke management in the admin UI.
 - Device inventory with model, UID, OS, security patch, policy/compliance status, and last-seen time.
 - Remote commands: `SYNC_POLICY`, `LOCK_NOW`, `REBOOT`, with device acknowledgements.
 - Device detail panel with the group policy and recent command history.
@@ -208,7 +208,9 @@ All admin routes require a bearer JWT; device routes require a device token.
 | POST | `/api/auth/login` | Public (rate-limited: 10/min/IP) |
 | GET / POST | `/api/groups` | Read: any role · Write: SUPER_ADMIN/OPERATOR |
 | PUT | `/api/groups/:id/policy` | SUPER_ADMIN/OPERATOR |
-| POST | `/api/enrollment-tokens` | SUPER_ADMIN/OPERATOR |
+| POST | `/api/enrollment-tokens` | SUPER_ADMIN/OPERATOR (token + QR returned once) |
+| GET | `/api/enrollment-tokens` | Any role (metadata + status, no raw token) |
+| DELETE | `/api/enrollment-tokens/:id` | SUPER_ADMIN/OPERATOR (unused tokens only) |
 | GET | `/api/devices` | Any role |
 | GET | `/api/devices/:id` | Any role (detail + recent commands) |
 | DELETE | `/api/devices/:id` | SUPER_ADMIN |
@@ -236,7 +238,7 @@ Deployment details, full request/response behavior, and production notes: [`docs
 ## Testing
 
 ```bash
-# Backend: 20 tests, Workers runtime + local D1
+# Backend: 25 tests, Workers runtime + local D1
 cd backend
 pnpm test
 pnpm typecheck

@@ -83,9 +83,10 @@ Legend: ✅ pass, ❌ fail, ⚠️ blocked/partial. Record actual result and not
 
 ## Automated coverage
 
-Backend (`cd backend && pnpm test`, 20 tests):
+Backend (`cd backend && pnpm test`, 25 tests):
 
 - Enrollment: valid token, expired token, reused token, unknown token, QR SVG generation.
+- Enrollment token management: metadata-only list with derived status, revoke unused token + audit, used-token `409`, auditor list-only access.
 - Policy update: version increment and before/after audit snapshots, invalid policy rejection.
 - RBAC: AUDITOR receives `403` and `ACCESS_DENIED` is logged; read access allowed; user management restricted.
 - Compliance: ISO date comparison; telemetry `COMPLIANT`/`NON_COMPLIANT`.
