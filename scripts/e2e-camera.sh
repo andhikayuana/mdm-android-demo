@@ -91,7 +91,7 @@ VERSION="$(set_policy true)"
 say "Launching camera and checking enforcement log"
 "$ADB" shell am start -a android.media.action.STILL_IMAGE_CAMERA >/dev/null 2>&1 || true
 sleep 3
-LOG="$("$ADB" logcat -d | grep -Ei 'disabled by policy|has been restricted' || true)"
+LOG="$("$ADB" logcat -d | grep -Ei 'CameraService.*(restricted|disabled by policy)|CameraBase.*disabled by policy' || true)"
 if [ -z "$LOG" ]; then
   if "$ADB" shell dumpsys device_policy | grep -q disable-camera; then
     LOG="device_policy reports disable-camera (CameraService log not emitted on this API level)"

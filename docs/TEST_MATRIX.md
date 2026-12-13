@@ -8,9 +8,9 @@ Target regression matrix for the MDM PoC. Run against a Device Owner–provision
 | :--- | :--- | :--- | :--- | :--- |
 | A11 | Android 11 | 30 | `Pixel_5` emulator (google_apis) | ☑ (executed) |
 | A12 | Android 12 | 31 | `Pixel_5_API_31` emulator (google_apis) | ☑ (executed) |
-| A13 | Android 13 | 33 | Google APIs emulator or physical | ☐ |
+| A13 | Android 13 | 33 | `Pixel_5_API_33` emulator (google_apis) | ☑ (executed) |
 | A14 | Android 14 | 34 | `Pixel_9_Pro_API_34` emulator (Play Store) | ☑ (executed) |
-| A15 | Android 15 | 35 | Google APIs emulator or physical | ☐ |
+| A15 | Android 15 | 35 | `Pixel_5_API_35` emulator (google_apis) | ☑ (executed) |
 | A16 | Android 16 | 36 | `Pixel_Tablet` emulator (Play Store, 16 KB pages) | ☑ (executed) |
 
 Prerequisites per device: backend reachable, fresh enrollment token, app installed, `dpm set-device-owner` succeeded, `adb logcat` available.
@@ -23,21 +23,21 @@ Legend: ✅ pass, ❌ fail, ⚠️ blocked/partial. Record actual result and not
 
 | # | Step | Expected | A12 | A13 | A14 | A15 |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| 1.1 | Launch DPC before provisioning | Shows `Device Owner: NO` and enrollment screen | ☑ | ☐ | ☑ | ☐ |
-| 1.2 | Provision with `adb shell dpm set-device-owner com.example.mdmpoc/.admin.MyDeviceAdminReceiver` | `Success: Device owner set...` | ☑ | ☐ | ☑ | ☐ |
-| 1.3 | Launch DPC after provisioning | Shows `Device Owner: YES` | ☑ | ☐ | ☑ | ☐ |
-| 1.4 | Enroll with a valid one-time token | Device saved in backend, status screen shown, `DEVICE_ENROLLED` audit entry | ☑ | ☐ | ☑ | ☐ |
+| 1.1 | Launch DPC before provisioning | Shows `Device Owner: NO` and enrollment screen | ☑ | ☑ | ☑ | ☑ |
+| 1.2 | Provision with `adb shell dpm set-device-owner com.example.mdmpoc/.admin.MyDeviceAdminReceiver` | `Success: Device owner set...` | ☑ | ☑ | ☑ | ☑ |
+| 1.3 | Launch DPC after provisioning | Shows `Device Owner: YES` | ☑ | ☑ | ☑ | ☑ |
+| 1.4 | Enroll with a valid one-time token | Device saved in backend, status screen shown, `DEVICE_ENROLLED` audit entry | ☑ | ☑ | ☑ | ☑ |
 | 1.5 | Re-use the same token on another device | Enrollment rejected (`enrollment token already used`), no device row | ☐ | ☐ | ☐ | ☐ |
 | 1.6 | Enroll with an expired token | Enrollment rejected (`enrollment token expired`) | ☐ | ☐ | ☐ | ☐ |
-| 1.7 | Wait for WorkManager or tap **Sync Now** | Telemetry reports OS version, SDK, security patch; backend shows `APPLIED` | ☑ | ☐ | ☑ | ☐ |
+| 1.7 | Wait for WorkManager or tap **Sync Now** | Telemetry reports OS version, SDK, security patch; backend shows `APPLIED` | ☑ | ☑ | ☑ | ☑ |
 
 ### 2. Camera disable
 
 | # | Step | Expected | A12 | A13 | A14 | A15 |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| 2.1 | Operator sets `"camera_disabled": true`, saves policy | `policy_version` increments; `POLICY_UPDATED` audit has before/after | ☑ | ☐ | ☑ | ☐ |
-| 2.2 | Device sync (manual or command) | Device reports `APPLIED` at the new version | ☑ | ☐ | ☑ | ☐ |
-| 2.3 | Open camera app | Camera access blocked by policy; logcat shows `disabled by policy` / `Access ... restricted` | ☑ | ☐ | ☑ | ☐ |
+| 2.1 | Operator sets `"camera_disabled": true`, saves policy | `policy_version` increments; `POLICY_UPDATED` audit has before/after | ☑ | ☑ | ☑ | ☑ |
+| 2.2 | Device sync (manual or command) | Device reports `APPLIED` at the new version | ☑ | ☑ | ☑ | ☑ |
+| 2.3 | Open camera app | Camera access blocked by policy; logcat shows `disabled by policy` / `Access ... restricted` | ☑ | ☑ | ☑ | ☑ |
 | 2.4 | Operator sets `"camera_disabled": false`, device syncs | Camera works again | ☐ | ☐ | ☐ | ☐ |
 
 ### 3. Unknown sources restriction
@@ -59,7 +59,7 @@ Legend: ✅ pass, ❌ fail, ⚠️ blocked/partial. Record actual result and not
 | # | Step | Expected | A12 | A13 | A14 | A15 |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | 5.1 | Operator queues `LOCK_NOW`, device syncs | Device locks; command `ACKED`; `COMMAND_QUEUED` + `COMMAND_ACKED` audit entries | ☐ | ☐ | ☐ | ☐ |
-| 5.2 | Operator queues `SYNC_POLICY`, device syncs | Policy re-fetched/re-applied; command `ACKED` | ☑ | ☐ | ☑ | ☐ |
+| 5.2 | Operator queues `SYNC_POLICY`, device syncs | Policy re-fetched/re-applied; command `ACKED` | ☑ | ☑ | ☑ | ☑ |
 | 5.3 | Operator queues `REBOOT`, device syncs | Device reboots; command acknowledged once it comes back and syncs (may remain `PENDING` until then) | ☐ | ☐ | ☐ | ☐ |
 | 5.4 | Trigger a command while app is not Device Owner | Command reported `FAILED` with a clear message | ☐ | ☐ | ☐ | ☐ |
 
@@ -85,9 +85,17 @@ Legend: ✅ pass, ❌ fail, ⚠️ blocked/partial. Record actual result and not
 
 | # | Step | Expected | A11 | A12 | A13 | A14 | A15 | A16 |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| 8.1 | Install `kiosk-demo`, set `"kiosk_package": "com.example.kioskdemo"`, sync, press Home | Kiosk app is HOME, status bar/keyguard disabled, lock task active | ☑ | ☑ | ☐ | ☐ | ☐ | ☐ |
-| 8.2 | Press Back while locked | Kiosk remains foreground; no escape | ☑ | ☑ | ☐ | ☐ | ☐ | ☐ |
-| 8.3 | Set `"kiosk_package": null` and sync | DPC clears HOME/lock-task state; kiosk exits to the launcher | ☑ | ☑ | ☐ | ☐ | ☐ | ☐ |
+| 8.1 | Install `kiosk-demo`, set `"kiosk_package": "com.example.kioskdemo"`, sync, press Home | Kiosk app is HOME, status bar/keyguard disabled, lock task active | ☑ | ☑ | ☑ | ☐ | ☑ | ☐ |
+| 8.2 | Press Back while locked | Kiosk remains foreground; no escape | ☑ | ☑ | ☑ | ☐ | ☑ | ☐ |
+| 8.3 | Set `"kiosk_package": null` and sync | DPC clears HOME/lock-task state; kiosk exits to the launcher | ☑ | ☑ | ☑ | ☐ | ☑ | ☐ |
+
+### 9. QR provisioning
+
+| # | Step | Expected | Status |
+| :--- | :--- | :--- | :--- |
+| 9.1 | Build the payload and checksums | Backend validates HTTPS URL, base64url checksums, unused token; QR SVG returned | ☑ automated (31 backend tests) |
+| 9.2 | Download the signed APK from the Worker | HTTPS 200, correct size/content type, checksum matches | ☑ executed |
+| 9.3 | Factory-reset device scans the QR | Setup wizard downloads the APK, provisions Device Owner, DPC auto-enrolls | ☐ manual test pending |
 
 ## Automated coverage
 
@@ -152,6 +160,34 @@ E2E (`scripts/e2e-camera.sh`): resets enrollment, sets Device Owner (with retrie
 | Camera disable enforcement | Pass (`dumpsys device_policy` reports `disable-camera`; CameraService emits no restriction log on this build) |
 | Applied version + audit trail checks in `e2e-camera.sh` | Pass |
 
+### Android 15 (API 35, `Pixel_5_API_35`)
+
+| Check | Result |
+| :--- | :--- |
+| Backend `pnpm test` | 31/31 passing |
+| Android `./gradlew testDebugUnitTest` | 22/22 passing |
+| Device Owner provisioning | Pass |
+| Enrollment via Maestro | Pass |
+| Policy update → new version | Pass (`APPLIED`) |
+| Camera disable enforcement | Pass (CameraService: `has been restricted`) |
+| Kiosk lock task + policy clear | Pass (`e2e-kiosk.sh`) |
+| WebSocket push to backgrounded DPC | Pass (`e2e-push.sh`, `SYNC_POLICY` ACK in <1s) |
+| Applied version + audit trail checks in `e2e-camera.sh` | Pass |
+
+### Android 13 (API 33, `Pixel_5_API_33`)
+
+| Check | Result |
+| :--- | :--- |
+| Backend `pnpm test` | 31/31 passing |
+| Android `./gradlew testDebugUnitTest` | 22/22 passing |
+| Device Owner provisioning | Pass |
+| Enrollment via Maestro | Pass |
+| Policy update → new version | Pass (`APPLIED`) |
+| Camera disable enforcement | Pass (CameraService: `has been restricted`; `disable-camera` in DPM) |
+| Kiosk lock task + policy clear | Pass (`e2e-kiosk.sh`) |
+| WebSocket push to backgrounded DPC | Pass (`e2e-push.sh`, `SYNC_POLICY` ACK in <1s) |
+| Applied version + audit trail checks in `e2e-camera.sh` | Pass |
+
 ### Android 12 (API 31, `Pixel_5_API_31`)
 
 | Check | Result |
@@ -170,4 +206,4 @@ Notes:
 
 - On API 36, `dpm set-device-owner` can fail with a spurious "already some accounts" error during the first boot; the script retries five times.
 - On API 36, `adb shell pm clear` is blocked for the Device Owner app; the script unenrolls through the app UI instead.
-- API 31/33/35 remain pending (no matching emulator image installed).
+- API 31, 33, and 35 are now executed; API 30/34/36 were executed earlier. Provisioning QR scan remains manual because it requires a factory-reset device and a camera/QR scanner.

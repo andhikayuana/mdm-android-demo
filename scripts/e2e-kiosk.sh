@@ -54,7 +54,7 @@ is_device_owner() {
 }
 
 resumed() {
-  "$ADB" shell dumpsys activity activities 2>/dev/null | grep -m1 'mResumedActivity' || true
+  "$ADB" shell dumpsys activity activities 2>/dev/null | grep -m1 -E 'topResumedActivity|mResumedActivity' || true
 }
 
 wait_for_boot() {
@@ -95,6 +95,8 @@ ENROLL_TOKEN="$(printf '%s' "$TOKEN_JSON" | json_token)"
 set_policy false "" >/dev/null
 
 say "Resetting any existing enrollment and enrolling"
+"$ADB" shell am broadcast -a com.example.mdmpoc.action.SYNC_NOW -n com.example.mdmpoc/.sync.SyncTriggerReceiver >/dev/null 2>&1 || true
+sleep 2
 "$ADB" shell am force-stop "$KIOSK_PACKAGE" >/dev/null 2>&1 || true
 "$ADB" shell cmd package set-home-activity com.google.android.apps.nexuslauncher/.NexusLauncherActivity >/dev/null 2>&1 || true
 "$ADB" shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true

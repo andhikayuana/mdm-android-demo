@@ -5,6 +5,8 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
+import android.content.pm.ResolveInfo
 import android.os.Build
 import android.os.Bundle
 import android.os.UserManager
@@ -67,6 +69,7 @@ class PolicyApplier(
                 dpm.clearPackagePersistentPreferredActivities(admin, previous)
                 setKioskRestrictions(dpm, previous, false)
                 runCatching { context.packageManager?.clearPackagePreferredActivities(previous) }
+                restoreHome(dpm, previous)
                 runCatching {
                     context.sendBroadcast(Intent(ACTION_EXIT_KIOSK).setPackage(previous))
                 }
@@ -105,6 +108,21 @@ class PolicyApplier(
                 if (enabled) DevicePolicyManager.LOCK_TASK_FEATURE_NONE else 0,
             )
         }
+    }
+
+    private fun restoreHome(dpm: DevicePolicyManager, excludedPackage: String) {
+        val homeIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        val packageManager = context.packageManager ?: return
+        val candidates = packageManager.queryIntentActivities(homeIntent, PackageManager.MATCH_DEFAULT_ONLY)
+        val launcher = candidates.firstOrNull {
+            it.activityInfo.packageName != excludedPackage
+        }?.activityInfo ?: return
+        runCatching { dpm.clearPackagePersistentPreferredActivities(admin, launcher.packageName) }
+        dpm.addPersistentPreferredActivity(
+            admin,
+            homeFilter(),
+            ComponentName(launcher.packageName, launcher.name),
+        )
     }
 
     private fun setKioskRestrictions(dpm: DevicePolicyManager, packageName: String, enabled: Boolean) {

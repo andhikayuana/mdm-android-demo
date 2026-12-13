@@ -298,7 +298,8 @@ More: [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
 - Push delivery uses a persistent WebSocket to a Durable Object; WorkManager polling remains the fallback when the socket is down. Android keeps it alive with a foreground-service notification.
 - QR/setup-wizard provisioning is supported through `POST /api/provisioning/qr`; reseller/DPCM zero-touch still requires an EMM console or reseller.
 - Single tenant, local users only (no SSO/OIDC), PBKDF2 rather than Argon2id, no audit export/retention automation.
-- API 31 is in the executed matrix; 33 and 35 are still pending. The backend and WebSocket push are deployed at `https://mdm-poc-backend.yuana.workers.dev`.
+- The QR provisioning scan itself is a manual factory-reset test; reseller/DPCM zero-touch is still out of scope.
+- API 30/31/33/34/35/36 are in the executed matrix. The backend and WebSocket push are deployed at `https://mdm-poc-backend.yuana.workers.dev`.
 
 See [`docs/ROADMAP.md`](docs/ROADMAP.md) for the implementation notes behind each item.
 
