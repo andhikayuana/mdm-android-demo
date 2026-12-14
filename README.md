@@ -64,7 +64,7 @@ Admin browser ──────────────────────
 
 ## Demo video
 
-[![mdm command demo](https://img.youtube.com/vi/CSIBVmibDH4/maxresdefault.jpg)](https://youtu.be/CSIBVmibDH4)
+[![mdm command demo](docs/images/demo-thumb.jpg)](https://youtu.be/CSIBVmibDH4)
 
 *mdm command demo — enrollment and remote command delivery. [Watch on YouTube](https://youtu.be/CSIBVmibDH4).*
 
