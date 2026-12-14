@@ -102,7 +102,7 @@ export function dashboardPage(): string {
 
   <section id="tab-devices" class="panel">
     <div class="row" style="justify-content:space-between;margin-bottom:10px">
-      <span class="muted">Commands are queued for the next device sync.</span>
+      <span class="muted">Commands are delivered over the WebSocket; WorkManager is the offline fallback.</span>
       <button onclick="loadDevices()">Refresh</button>
     </div>
     <div id="devices"></div>
@@ -283,7 +283,7 @@ async function showDevice(deviceId) {
 async function queueCommand(deviceId, type) {
   if (type === 'REBOOT' && !confirm('Queue remote reboot for this device?')) return;
   const data = await api('/api/devices/' + deviceId + '/commands', { method: 'POST', body: JSON.stringify({ type: type }) });
-  if (data) toast(type + ' queued');
+  if (data) toast(type + ' sent');
 }
 
 async function createToken() {

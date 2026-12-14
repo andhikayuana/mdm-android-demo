@@ -26,4 +26,4 @@ QR/setup-wizard provisioning is implemented: `POST /api/provisioning/qr` builds 
 
 ## Test matrix
 
-Android 12 (API 31), 13 (33), and 15 (35) rows in `docs/TEST_MATRIX.md` remain pending because matching emulator images are not installed. API 30, 34, and 36 are executed.
+All six API rows in `docs/TEST_MATRIX.md` (API 30, 31, 33, 34, 35, 36) are executed. The only remaining manual test is 9.3 (factory-reset device scans the QR).
