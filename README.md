@@ -8,6 +8,7 @@ An end-to-end proof of concept for Android device management: a Cloudflare Worke
 
 - [Architecture](#architecture)
 - [Screenshots](#screenshots)
+- [Demo video](#demo-video)
 - [Features](#features)
 - [Repository layout](#repository-layout)
 - [Prerequisites](#prerequisites)
@@ -60,6 +61,12 @@ Admin browser ──────────────────────
 <img src="docs/images/device-status.png" alt="Android DPC status screen" width="320">
 
 *Device Owner DPC after a sync: camera disabled, policy applied, patch older than the group minimum (so `NON_COMPLIANT`).*
+
+## Demo video
+
+[![mdm command demo](https://img.youtube.com/vi/CSIBVmibDH4/maxresdefault.jpg)](https://youtu.be/CSIBVmibDH4)
+
+*mdm command demo — enrollment and remote command delivery. [Watch on YouTube](https://youtu.be/CSIBVmibDH4).*
 
 ## Features
 
